@@ -36,13 +36,8 @@ export default function CreateProjectPage() {
       });
 
       if (res.ok) {
-        router.push(`/dashboard`);
-        // Mark onboarding complete
-        await fetch("/api/users/me", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ onboardingCompleted: true }),
-        });
+        const project = await res.json();
+        router.push(`/projects/${project._id}/list`);
       }
     } catch (err) {
       console.error(err);

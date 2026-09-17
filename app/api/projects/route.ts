@@ -43,8 +43,29 @@ export async function POST(req: Request) {
     wsId = user?.currentWorkspaceId;
   }
 
+  // Fallback: If still no workspace found, find user's workspace or auto-create one
   if (!wsId) {
-    return NextResponse.json({ error: "No workspace found" }, { status: 400 });
+    const ws = await db.collection("workspaces").findOne({ ownerId: session.user.id });
+    if (ws) {
+      wsId = ws._id.toString();
+    } else {
+      const defaultWs = {
+        name: "My Workspace",
+        slug: `my-workspace-${Date.now()}`,
+        logo: "🚀",
+        ownerId: session.user.id,
+        memberIds: [session.user.id],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const wsRes = await db.collection("workspaces").insertOne(defaultWs);
+      wsId = wsRes.insertedId.toString();
+    }
+
+    await db.collection("user").updateOne(
+      { id: session.user.id },
+      { $set: { currentWorkspaceId: wsId } }
+    );
   }
 
   const project = {
@@ -64,6 +85,27 @@ export async function POST(req: Request) {
   };
 
   const result = await db.collection("projects").insertOne(project);
+  const newProjectId = result.insertedId.toString();
+
+  // Create initial demo task matching ClickUp onboarding example
+  await db.collection("tasks").insertOne({
+    title: `👋 Welcome to ${name.trim()} — click to see how a task works`,
+    description: "This is a task. You can set a status, assign it to someone, add a due date, and leave comments. Try editing this task or create your own.",
+    projectId: newProjectId,
+    status: "todo",
+    priority: "low",
+    tags: ["demo"],
+    assigneeName: session.user.name || "Jenish Bhadani",
+    assigneeEmail: session.user.email,
+    order: 0,
+    subtasks: [
+      { id: "st-1", title: "Try marking this subtask complete", completed: false },
+      { id: "st-2", title: "Add another subtask below", completed: false }
+    ],
+    createdBy: session.user.id,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
 
   // Mark onboarding complete
   await db.collection("user").updateOne(

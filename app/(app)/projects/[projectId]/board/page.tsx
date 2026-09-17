@@ -1,26 +1,35 @@
 "use client";
 
+import { useState } from "react";
 import useSWR from "swr";
-import { motion } from "framer-motion";
-import { KanbanBoard } from "@/components/tasks/KanbanBoard";
-import { List, LayoutGrid, Calendar, Settings2 } from "lucide-react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
+import Link from "next/link";
+import {
+  LayoutGrid,
+  List as ListIcon,
+  Calendar as CalendarIcon,
+  Search,
+  Plus,
+  ChevronDown,
+  Settings2,
+} from "lucide-react";
+import { KanbanBoard } from "@/components/tasks/KanbanBoard";
+import { TaskDetailModal, TaskItem } from "@/components/tasks/TaskDetailModal";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
 const DEFAULT_STATUSES = [
-  { id: "todo", name: "To Do", color: "#6b7280" },
-  { id: "in-progress", name: "In Progress", color: "#3b82f6" },
-  { id: "review", name: "Review", color: "#f59e0b" },
-  { id: "done", name: "Done", color: "#10b981" },
+  { id: "todo", name: "TODO", color: "#94a3b8" },
+  { id: "in-progress", name: "IN PROGRESS", color: "#3b82f6" },
+  { id: "review", name: "REVIEW", color: "#a855f7" },
+  { id: "done", name: "DONE", color: "#10b981" },
 ];
 
 export default function BoardPage() {
   const params = useParams();
   const projectId = params.projectId as string;
 
-  const { data: tasks = [], mutate } = useSWR(
+  const { data: tasks = [], mutate } = useSWR<TaskItem[]>(
     projectId ? `/api/tasks?projectId=${projectId}` : null,
     fetcher
   );
@@ -30,9 +39,12 @@ export default function BoardPage() {
     fetcher
   );
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+
   const statuses = project?.statuses || DEFAULT_STATUSES;
 
-  async function handleTaskUpdate(taskId: string, updates: Record<string, unknown>) {
+  async function handleTaskUpdate(taskId: string, updates: Partial<TaskItem>) {
     await fetch("/api/tasks", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -45,57 +57,97 @@ export default function BoardPage() {
     await fetch("/api/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, projectId, status }),
+      body: JSON.stringify({ title, projectId, status, tags: ["demo"] }),
     });
     mutate();
   }
 
+  const filteredTasks = tasks.filter((t) =>
+    t.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
-    <div className="h-full flex flex-col">
-      {/* View Switcher */}
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1">
-          <Link href={`/projects/${projectId}/list`}>
-            <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors">
-              <List size={15} />
-              List
-            </button>
-          </Link>
-          <button
-            id="board-view-btn"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold text-white transition-colors"
-            style={{ background: "linear-gradient(135deg, #4a7c59, #2d5a3d)" }}
-          >
+    <div className="h-full flex flex-col bg-[#0b0c10] text-[#e2e8f0] p-4 sm:p-6 overflow-hidden">
+      {/* Top View Switcher Tabs (Matching Image 4) */}
+      <div className="flex items-center justify-between border-b border-[#232736] pb-3 mb-4">
+        <div className="flex items-center gap-2">
+          <Link href={`/projects/${projectId}/board`} className="view-tab active">
             <LayoutGrid size={15} />
             Board
-          </button>
-          <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors">
-            <Calendar size={15} />
+          </Link>
+          <Link href={`/projects/${projectId}/list`} className="view-tab">
+            <ListIcon size={15} />
+            List
+          </Link>
+          <Link href={`/projects/${projectId}/calendar`} className="view-tab">
+            <CalendarIcon size={15} />
             Calendar
+          </Link>
+        </div>
+      </div>
+
+      {/* Action Bar (Matching Image 4) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 bg-[#141620] border border-[#242838] p-3 rounded-xl">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-2.5 text-[#64748b]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search tasks..."
+              className="clickup-input pl-9 w-48 text-xs bg-[#1a1d2b] border-[#2c3246]"
+            />
+          </div>
+
+          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
+            Status <ChevronDown size={13} className="text-[#64748b]" />
+          </button>
+          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
+            Priority <ChevronDown size={13} className="text-[#64748b]" />
+          </button>
+          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
+            Assignee <ChevronDown size={13} className="text-[#64748b]" />
           </button>
         </div>
 
-        <button className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 transition-colors">
-          <Settings2 size={14} />
-          Customize
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246] text-[#94a3b8]">
+            Sort: None
+          </button>
+          <button
+            onClick={() => handleTaskCreate("New Task", "todo")}
+            className="btn-clickup-green py-1.5 px-3.5 text-xs shadow-sm"
+          >
+            <Plus size={14} /> Create Task
+          </button>
+          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246] text-[#cbd5e1]">
+            + Add group
+          </button>
+        </div>
       </div>
 
       {/* Board */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.3 }}
-        className="flex-1 overflow-hidden"
-      >
+      <div className="flex-1 overflow-hidden">
         <KanbanBoard
-          tasks={tasks}
+          tasks={filteredTasks}
           statuses={statuses}
           projectId={projectId}
           onTaskUpdate={handleTaskUpdate}
           onTaskCreate={handleTaskCreate}
+          onTaskClick={(task) => setSelectedTask(task as TaskItem)}
         />
-      </motion.div>
+      </div>
+
+      {/* Task Detail Modal */}
+      {selectedTask && (
+        <TaskDetailModal
+          task={selectedTask}
+          projectName={project?.name || "Project"}
+          onClose={() => setSelectedTask(null)}
+          onUpdate={handleTaskUpdate}
+        />
+      )}
     </div>
   );
 }

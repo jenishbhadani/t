@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -15,15 +15,16 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, MoreHorizontal, Calendar, User } from "lucide-react";
+import { Plus, MoreHorizontal, Calendar, User, CheckSquare } from "lucide-react";
 
-interface Task {
+export interface Task {
   _id: string;
   title: string;
   status: string;
-  priority: string;
+  priority?: string;
   dueDate?: string;
-  assigneeId?: string;
+  assigneeName?: string;
+  tags?: string[];
 }
 
 interface Status {
@@ -38,23 +39,25 @@ interface KanbanBoardProps {
   projectId: string;
   onTaskUpdate: (taskId: string, updates: Partial<Task>) => Promise<void>;
   onTaskCreate: (title: string, status: string) => Promise<void>;
+  onTaskClick?: (task: Task) => void;
 }
 
-function TaskCard({ task, isDragging = false }: { task: Task; isDragging?: boolean }) {
+function TaskCard({
+  task,
+  isDragging = false,
+  onClick,
+}: {
+  task: Task;
+  isDragging?: boolean;
+  onClick?: () => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } =
     useSortable({ id: task._id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isSortableDragging ? 0.4 : 1,
-  };
-
-  const priorityColor: Record<string, string> = {
-    urgent: "#ef4444",
-    high: "#f97316",
-    medium: "#eab308",
-    low: "#9ca3af",
+    opacity: isSortableDragging ? 0.3 : 1,
   };
 
   return (
@@ -63,36 +66,44 @@ function TaskCard({ task, isDragging = false }: { task: Task; isDragging?: boole
       style={style}
       {...attributes}
       {...listeners}
-      className={`task-card select-none ${isDragging ? "rotate-1 scale-105 shadow-lg" : ""}`}
+      onClick={onClick}
+      className={`bg-[#1a1d2a] border border-[#272b3c] rounded-xl p-3.5 select-none transition-all cursor-pointer hover:border-[#3d4560] ${
+        isDragging ? "scale-105 shadow-2xl border-[#10b981]" : ""
+      }`}
     >
-      {/* Priority indicator */}
-      <div
-        className="w-full h-0.5 rounded-full mb-3"
-        style={{ backgroundColor: priorityColor[task.priority] || "#9ca3af" }}
-      />
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <p className="text-xs font-semibold text-white leading-snug line-clamp-2">{task.title}</p>
+      </div>
 
-      <p className="text-sm font-medium text-gray-800 leading-snug mb-3 line-clamp-2">{task.title}</p>
+      {/* Tags */}
+      {task.tags && task.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1 mb-3">
+          {task.tags.map((t) => (
+            <span
+              key={t}
+              className="bg-[#262b3d] text-[#cbd5e1] border border-[#343a52] text-[10px] px-2 py-0.5 rounded-full font-normal"
+            >
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
 
-      <div className="flex items-center justify-between">
-        <span
-          className="status-badge text-[10px]"
-          style={{
-            backgroundColor: `${priorityColor[task.priority]}18` || "#f3f4f6",
-            color: priorityColor[task.priority] || "#6b7280",
-          }}
-        >
-          {task.priority}
-        </span>
+      {/* Footer */}
+      <div className="flex items-center justify-between pt-2 border-t border-[#232738] text-[11px] text-[#94a3b8]">
+        <div className="flex items-center gap-1">
+          <span className="text-[10px] font-mono text-[#64748b]">#1</span>
+        </div>
 
         <div className="flex items-center gap-2">
           {task.dueDate && (
-            <div className="flex items-center gap-1 text-[11px] text-gray-400">
+            <div className="flex items-center gap-1 text-[11px] text-[#94a3b8]">
               <Calendar size={11} />
               {new Date(task.dueDate).toLocaleDateString("en", { month: "short", day: "numeric" })}
             </div>
           )}
-          <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center">
-            <User size={11} className="text-gray-400" />
+          <div className="w-5 h-5 rounded-full bg-[#10b981] text-black text-[9px] font-bold flex items-center justify-center">
+            JB
           </div>
         </div>
       </div>
@@ -104,10 +115,12 @@ function KanbanColumn({
   status,
   tasks,
   onAddTask,
+  onTaskClick,
 }: {
   status: Status;
   tasks: Task[];
   onAddTask: (title: string, statusId: string) => void;
+  onTaskClick?: (task: Task) => void;
 }) {
   const [isAdding, setIsAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -125,15 +138,15 @@ function KanbanColumn({
   }
 
   return (
-    <div className="kanban-column">
-      {/* Column header */}
-      <div className="flex items-center justify-between mb-3 px-1">
+    <div className="bg-[#141620] border border-[#242838] rounded-2xl p-3 flex flex-col min-w-[300px] max-w-[300px] h-full">
+      {/* Column Header */}
+      <div className="flex items-center justify-between mb-3 px-1 py-1">
         <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: status.color }} />
-          <span className="text-xs font-bold text-gray-700 uppercase tracking-wide">{status.name}</span>
+          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: status.color }} />
+          <span className="text-xs font-bold text-white uppercase tracking-wider">{status.name}</span>
           <span
-            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-            style={{ backgroundColor: `${status.color}18`, color: status.color }}
+            className="text-[11px] font-semibold px-2 py-0.5 rounded-full text-white/80"
+            style={{ backgroundColor: `${status.color}33` }}
           >
             {tasks.length}
           </span>
@@ -141,20 +154,19 @@ function KanbanColumn({
         <div className="flex items-center gap-1">
           <button
             onClick={() => setIsAdding(true)}
-            id={`add-task-${status.id}`}
-            className="w-6 h-6 rounded flex items-center justify-center hover:bg-gray-200 transition-colors"
+            className="w-6 h-6 rounded flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-[#222638] transition-colors"
           >
-            <Plus size={13} className="text-gray-500" />
+            <Plus size={14} />
           </button>
-          <button className="w-6 h-6 rounded flex items-center justify-center hover:bg-gray-200 transition-colors">
-            <MoreHorizontal size={13} className="text-gray-500" />
+          <button className="w-6 h-6 rounded flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-[#222638] transition-colors">
+            <MoreHorizontal size={14} />
           </button>
         </div>
       </div>
 
-      {/* Tasks */}
+      {/* Tasks List */}
       <SortableContext items={tasks.map((t) => t._id)} strategy={verticalListSortingStrategy}>
-        <div className="space-y-2 min-h-[40px]">
+        <div className="flex-1 space-y-2.5 overflow-y-auto pr-0.5">
           <AnimatePresence>
             {tasks.map((task) => (
               <motion.div
@@ -162,14 +174,14 @@ function KanbanColumn({
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.15 }}
               >
-                <TaskCard task={task} />
+                <TaskCard task={task} onClick={() => onTaskClick?.(task)} />
               </motion.div>
             ))}
           </AnimatePresence>
 
-          {/* Add task inline */}
+          {/* Add Task Inline */}
           <AnimatePresence>
             {isAdding && (
               <motion.div
@@ -183,13 +195,9 @@ function KanbanColumn({
                   onChange={(e) => setNewTitle(e.target.value)}
                   onKeyDown={handleAddKeyDown}
                   onBlur={() => { setIsAdding(false); setNewTitle(""); }}
-                  placeholder="Task name… (press Enter)"
+                  placeholder="Task name... (press Enter)"
                   rows={2}
-                  className="w-full text-sm rounded-xl border p-2.5 resize-none outline-none"
-                  style={{
-                    borderColor: "#4a7c59",
-                    boxShadow: "0 0 0 2px rgba(74,124,89,0.15)",
-                  }}
+                  className="w-full text-xs rounded-xl border border-[#10b981] bg-[#1a1d2b] p-3 text-white resize-none outline-none"
                 />
               </motion.div>
             )}
@@ -197,11 +205,11 @@ function KanbanColumn({
         </div>
       </SortableContext>
 
-      {/* Add task button */}
+      {/* Add Task Button */}
       {!isAdding && (
         <button
           onClick={() => setIsAdding(true)}
-          className="flex items-center gap-1.5 w-full mt-2 px-2 py-1.5 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-lg transition-colors"
+          className="flex items-center gap-1.5 w-full mt-2 px-2.5 py-2 text-xs text-[#94a3b8] hover:text-white hover:bg-[#202434] rounded-xl transition-colors"
         >
           <Plus size={13} />
           Add task
@@ -211,9 +219,15 @@ function KanbanColumn({
   );
 }
 
-export function KanbanBoard({ tasks, statuses, projectId, onTaskUpdate, onTaskCreate }: KanbanBoardProps) {
+export function KanbanBoard({
+  tasks,
+  statuses,
+  projectId,
+  onTaskUpdate,
+  onTaskCreate,
+  onTaskClick,
+}: KanbanBoardProps) {
   const [activeTask, setActiveTask] = useState<Task | null>(null);
-  const [localTasks, setLocalTasks] = useState(tasks);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -222,36 +236,27 @@ export function KanbanBoard({ tasks, statuses, projectId, onTaskUpdate, onTaskCr
   );
 
   const getTasksByStatus = (statusId: string) =>
-    localTasks.filter((t) => t.status === statusId);
+    tasks.filter((t) => (t.status || "todo") === statusId);
 
   function handleDragStart(event: DragStartEvent) {
-    const task = localTasks.find((t) => t._id === event.active.id);
+    const task = tasks.find((t) => t._id === event.active.id);
     setActiveTask(task || null);
   }
 
   function handleDragOver(event: DragOverEvent) {
     const { over } = event;
     if (!over) return;
-
-    const overId = over.id as string;
-    const statusId = statuses.find((s) => s.id === overId)?.id;
-
-    if (statusId && activeTask && activeTask.status !== statusId) {
-      setLocalTasks((prev) =>
-        prev.map((t) => (t._id === activeTask._id ? { ...t, status: statusId } : t))
-      );
-    }
   }
 
   async function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     setActiveTask(null);
-
     if (!over) return;
 
-    const task = localTasks.find((t) => t._id === active.id);
-    if (task) {
-      await onTaskUpdate(task._id, { status: task.status });
+    const overId = over.id as string;
+    const targetStatus = statuses.find((s) => s.id === overId)?.id;
+    if (targetStatus && active.id) {
+      await onTaskUpdate(active.id as string, { status: targetStatus });
     }
   }
 
@@ -269,6 +274,7 @@ export function KanbanBoard({ tasks, statuses, projectId, onTaskUpdate, onTaskCr
             status={status}
             tasks={getTasksByStatus(status.id)}
             onAddTask={onTaskCreate}
+            onTaskClick={onTaskClick}
           />
         ))}
       </div>

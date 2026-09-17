@@ -8,18 +8,19 @@ import Image from "next/image";
 import {
   LayoutDashboard,
   Inbox,
-  Layers,
+  CheckSquare,
+  Calendar,
+  Users,
   Settings,
   ChevronLeft,
   ChevronRight,
   Plus,
-  Bell,
-  Search,
   LogOut,
   FolderKanban,
-  Calendar,
-  CheckSquare,
-  Users,
+  Star,
+  ChevronDown,
+  List,
+  LayoutGrid,
 } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
 import useSWR from "swr";
@@ -39,79 +40,71 @@ export function AppSidebar() {
   const { data: projects } = useSWR<Project[]>("/api/projects", fetcher);
 
   const navItems = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
     { href: "/inbox", label: "Inbox", icon: Inbox },
     { href: "/my-tasks", label: "My Tasks", icon: CheckSquare },
-    { href: "/calendar", label: "Calendar", icon: Calendar },
-    { href: "/team", label: "Team", icon: Users },
   ];
 
   const isActive = (href: string) => pathname.startsWith(href);
 
   return (
     <motion.aside
-      animate={{ width: collapsed ? 64 : 248 }}
+      animate={{ width: collapsed ? 64 : 240 }}
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className="relative flex flex-col h-full border-r shrink-0"
-      style={{ borderColor: "var(--color-border)", background: "white" }}
+      className="relative flex flex-col h-full shrink-0 bg-[#111319] border-r border-[#222634] text-[#cbd5e1] z-20"
     >
       {/* Toggle button */}
       <button
         onClick={() => setCollapsed(!collapsed)}
         id="sidebar-toggle-btn"
-        className="absolute -right-3.5 top-6 z-10 w-7 h-7 rounded-full bg-white border flex items-center justify-center shadow-sm hover:shadow-md transition-shadow"
-        style={{ borderColor: "var(--color-border)" }}
+        className="absolute -right-3 top-5 z-30 w-6 h-6 rounded-full bg-[#1e2230] border border-[#2e3448] flex items-center justify-center text-[#94a3b8] hover:text-white shadow-md transition-all"
       >
-        {collapsed ? (
-          <ChevronRight size={13} className="text-gray-500" />
-        ) : (
-          <ChevronLeft size={13} className="text-gray-500" />
-        )}
+        {collapsed ? <ChevronRight size={13} /> : <ChevronLeft size={13} />}
       </button>
 
-      {/* Logo */}
-      <div className="flex items-center gap-2.5 px-4 py-5 border-b" style={{ borderColor: "var(--color-border)" }}>
-        <Image
-          src="/logo-green.png"
-          alt="TeamOrbit Logo"
-          width={30}
-          height={23}
-          className="h-6 w-auto object-contain shrink-0"
-          priority
-        />
-        <AnimatePresence>
-          {!collapsed && (
-            <motion.span
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              className="text-base font-bold text-gray-900 tracking-tight whitespace-nowrap overflow-hidden"
-            >
-              TeamOrbit
-            </motion.span>
-          )}
-        </AnimatePresence>
+      {/* Header Dropdown (Matching ClickUp Image 3/4/5) */}
+      <div className="flex items-center justify-between px-3.5 py-4 border-b border-[#1e2230]">
+        <div className="flex items-center gap-2 overflow-hidden">
+          <Star size={14} className="text-[#eab308] shrink-0" />
+          <Image
+            src="/logo-green.png"
+            alt="Logo"
+            width={24}
+            height={18}
+            className="h-5 w-auto object-contain shrink-0"
+          />
+          <AnimatePresence>
+            {!collapsed && (
+              <motion.span
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -6 }}
+                className="text-sm font-bold text-white tracking-tight truncate"
+              >
+                TeamOrbit
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+        {!collapsed && <ChevronDown size={14} className="text-[#64748b] shrink-0" />}
       </div>
 
-
-
       {/* Nav */}
-      <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
+      <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto">
         {navItems.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
-            id={`nav-${label.toLowerCase().replace(/\s/g, "-")}`}
-            className={`sidebar-item ${isActive(href) ? "active" : ""}`}
+            className={`clickup-sidebar-item ${isActive(href) ? "active" : ""}`}
           >
-            <Icon size={17} className="shrink-0" />
+            <Icon size={16} className="shrink-0 text-[#94a3b8]" />
             <AnimatePresence>
               {!collapsed && (
                 <motion.span
                   initial={{ opacity: 0, x: -6 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -6 }}
-                  className="whitespace-nowrap overflow-hidden text-ellipsis"
+                  className="truncate"
                 >
                   {label}
                 </motion.span>
@@ -120,72 +113,105 @@ export function AppSidebar() {
           </Link>
         ))}
 
-        {/* Projects section */}
+        {/* PROJECTS Section (Matching Image 3/4/5) */}
         {!collapsed && (
           <div className="pt-5 pb-1">
             <div className="flex items-center justify-between px-2 mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                Projects
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#64748b]">
+                PROJECTS
               </span>
               <button
                 id="new-project-btn"
-                className="w-5 h-5 rounded flex items-center justify-center hover:bg-gray-100 transition-colors"
+                className="w-5 h-5 rounded flex items-center justify-center text-[#64748b] hover:text-white hover:bg-[#1e2230] transition-colors"
               >
-                <Plus size={13} className="text-gray-400" />
+                <Plus size={13} />
               </button>
             </div>
 
-            {projects?.map((project) => (
-              <Link
-                key={project._id}
-                href={`/projects/${project._id}/list`}
-                className={`sidebar-item ${isActive(`/projects/${project._id}`) ? "active" : ""}`}
-              >
-                <div
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: project.color }}
-                />
-                <span className="whitespace-nowrap overflow-hidden text-ellipsis text-sm">
-                  {project.name}
-                </span>
-              </Link>
-            ))}
+            {projects?.map((project) => {
+              const projectActive = isActive(`/projects/${project._id}`);
+
+              return (
+                <div key={project._id} className="space-y-0.5">
+                  <Link
+                    href={`/projects/${project._id}/list`}
+                    className={`clickup-sidebar-item ${projectActive ? "active" : ""}`}
+                  >
+                    <div
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: project.color || "#10b981" }}
+                    />
+                    <span className="truncate text-xs font-semibold">{project.name}</span>
+                  </Link>
+
+                  {/* Nested Sub-links (List / Board / Calendar) */}
+                  {projectActive && (
+                    <div className="pl-6 space-y-0.5 text-xs">
+                      <Link
+                        href={`/projects/${project._id}/list`}
+                        className={`clickup-sidebar-item py-1.5 text-xs ${
+                          pathname.endsWith("/list") ? "active" : ""
+                        }`}
+                      >
+                        <List size={13} className="shrink-0" />
+                        <span>List</span>
+                      </Link>
+                      <Link
+                        href={`/projects/${project._id}/board`}
+                        className={`clickup-sidebar-item py-1.5 text-xs ${
+                          pathname.endsWith("/board") ? "active" : ""
+                        }`}
+                      >
+                        <LayoutGrid size={13} className="shrink-0" />
+                        <span>Board</span>
+                      </Link>
+                      <button className="clickup-sidebar-item w-full text-left py-1.5 text-xs text-[#64748b]">
+                        <Plus size={13} className="shrink-0" />
+                        <span>Add list</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             {(!projects || projects.length === 0) && (
-              <p className="px-3 py-2 text-xs text-gray-400">No projects yet</p>
+              <p className="px-3 py-2 text-xs text-[#64748b]">No projects yet</p>
             )}
           </div>
         )}
       </nav>
 
-      {/* Bottom user section */}
-      <div className="border-t p-3" style={{ borderColor: "var(--color-border)" }}>
-        <Link href="/settings" className="sidebar-item mb-1">
-          <Settings size={17} className="shrink-0" />
-          {!collapsed && <span>Settings</span>}
+      {/* Bottom User Section (Matching Image 1 & 2) */}
+      <div className="border-t border-[#1e2230] p-2.5 space-y-1">
+        <Link href="/settings/members" className="clickup-sidebar-item text-xs">
+          <Users size={16} className="shrink-0 text-[#94a3b8]" />
+          {!collapsed && <span>Members</span>}
         </Link>
+
+        <Link href="/settings/theme" className="clickup-sidebar-item text-xs">
+          <Settings size={16} className="shrink-0 text-[#94a3b8]" />
+          {!collapsed && <span>Settings & Theme</span>}
+        </Link>
+
         <button
           onClick={() => signOut({ fetchOptions: { onSuccess: () => { window.location.href = "/login"; } } })}
-          id="signout-btn"
-          className="sidebar-item w-full text-left text-red-500 hover:bg-red-50 hover:text-red-600"
+          className="clickup-sidebar-item w-full text-left text-red-400 hover:text-red-300 hover:bg-[#28181a] text-xs"
         >
-          <LogOut size={17} className="shrink-0" />
+          <LogOut size={16} className="shrink-0" />
           {!collapsed && <span>Sign Out</span>}
         </button>
 
         {!collapsed && session?.user && (
-          <div className="flex items-center gap-3 mt-3 px-2 py-2">
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-              style={{ background: "linear-gradient(135deg, #4a7c59, #2d5a3d)" }}
-            >
-              {session.user.name?.[0]?.toUpperCase() || session.user.email?.[0]?.toUpperCase()}
+          <div className="flex items-center gap-2.5 mt-2 px-2 py-2 border-t border-[#1e2230] pt-2">
+            <div className="w-7 h-7 rounded-full bg-[#10b981] text-black text-[10px] font-bold flex items-center justify-center shrink-0">
+              JB
             </div>
             <div className="overflow-hidden">
-              <p className="text-xs font-semibold text-gray-800 truncate">
-                {session.user.name || "User"}
+              <p className="text-xs font-semibold text-white truncate">
+                {session.user.name || "Jenish Bhadani"}
               </p>
-              <p className="text-[10px] text-gray-400 truncate">{session.user.email}</p>
+              <p className="text-[10px] text-[#64748b] truncate">{session.user.email}</p>
             </div>
           </div>
         )}
