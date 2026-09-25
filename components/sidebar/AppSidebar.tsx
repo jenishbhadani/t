@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import {
   LayoutDashboard,
@@ -21,54 +21,135 @@ import {
   ChevronDown,
   List,
   LayoutGrid,
+  Flame,
+  Lock,
+  Palette,
 } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
 import useSWR from "swr";
+import { WorkspaceSwitcher } from "@/components/workspace/WorkspaceSwitcher";
+import { CustomizeModal } from "@/components/theme/CustomizeModal";
+import { createSpaceAction } from "@/actions/space";
+import { createWorkspaceAction } from "@/actions/workspace";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
-interface Project {
+interface Space {
   _id: string;
   name: string;
-  color: string;
+  color?: string;
+  isPrivate?: boolean;
+}
+
+interface Workspace {
+  _id: string;
+  name: string;
 }
 
 export function AppSidebar() {
   const [collapsed, setCollapsed] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [newSpaceOpen, setNewSpaceOpen] = useState(false);
+  const [spaceName, setSpaceName] = useState("");
+  const [spaceColor, setSpaceColor] = useState("#6366f1");
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [creatingSpace, setCreatingSpace] = useState(false);
+
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session } = useSession();
-  const { data: projects } = useSWR<Project[]>("/api/projects", fetcher);
 
-  const navItems = [
-    { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-    { href: "/inbox", label: "Inbox", icon: Inbox },
-    { href: "/my-tasks", label: "My Tasks", icon: CheckSquare },
-  ];
+  // Determine current workspace ID from URL or fetch default
+  const segments = pathname.split("/").filter(Boolean);
+  const { data: wsData, mutate: mutateWorkspaces } = useSWR<any>("/api/workspaces", fetcher);
+  const workspaces: Workspace[] = Array.isArray(wsData)
+    ? wsData
+    : (wsData?.workspaces || []);
 
-  const isActive = (href: string) => pathname.startsWith(href);
+  // If first segment is a workspace ID in workspaces list
+  const currentWorkspace =
+    workspaces.find((w) => w._id === segments[0]) || workspaces[0];
+  const workspaceId = currentWorkspace?._id;
+
+  // Fetch spaces for the current workspace
+  const { data: spacesData, mutate: mutateSpaces } = useSWR<Space[]>(
+    workspaceId ? `/api/workspaces/${workspaceId}/spaces` : null,
+    fetcher
+  );
+  const spaces = spacesData || [];
+
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+
+  const handleCreateSpace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!spaceName.trim() || creatingSpace) return;
+    setCreatingSpace(true);
+    try {
+      let activeWsId = workspaceId;
+      if (!activeWsId) {
+        if (workspaces.length > 0) {
+          activeWsId = workspaces[0]._id;
+        } else {
+          // Provision workspace on the fly if needed
+          const wsRes = await createWorkspaceAction({ name: "My Workspace" });
+          activeWsId = wsRes.workspaceId;
+          await mutateWorkspaces();
+        }
+      }
+
+      const res = await createSpaceAction({
+        workspaceId: activeWsId,
+        name: spaceName.trim(),
+        color: spaceColor,
+        isPrivate,
+      });
+
+      setSpaceName("");
+      setNewSpaceOpen(false);
+      await mutateSpaces();
+      router.push(`/${activeWsId}/${res.spaceId}/board`);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to create space");
+    } finally {
+      setCreatingSpace(false);
+    }
+  };
 
   return (
     <motion.aside
       animate={{ width: collapsed ? 64 : 240 }}
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className="relative flex flex-col h-full shrink-0 bg-[#111319] border-r border-[#222634] text-[#cbd5e1] z-20"
+      className="relative flex flex-col h-full shrink-0 z-20 select-none transition-colors duration-200"
+      style={{
+        backgroundColor: "var(--bg-sidebar)",
+        color: "var(--text-secondary)",
+        borderRight: "1px solid var(--border-color)",
+      }}
     >
       {/* Toggle button */}
       <button
         onClick={() => setCollapsed(!collapsed)}
         id="sidebar-toggle-btn"
-        className="absolute -right-3 top-5 z-30 w-6 h-6 rounded-full bg-[#1e2230] border border-[#2e3448] flex items-center justify-center text-[#94a3b8] hover:text-white shadow-md transition-all"
+        className="absolute -right-3 top-5 z-30 w-6 h-6 rounded-full flex items-center justify-center shadow-md transition-all cursor-pointer"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          border: "1px solid var(--border-color)",
+          color: "var(--text-muted)",
+        }}
       >
         {collapsed ? <ChevronRight size={13} /> : <ChevronLeft size={13} />}
       </button>
 
-      {/* Header Dropdown (Matching ClickUp Image 3/4/5) */}
-      <div className="flex items-center justify-between px-3.5 py-4 border-b border-[#1e2230]">
-        <div className="flex items-center gap-2 overflow-hidden">
+      {/* Header Logo (Strictly keeping TeamOrbit logo) */}
+      <div
+        className="flex items-center justify-between px-3.5 py-4"
+        style={{ borderBottom: "1px solid var(--border-color)" }}
+      >
+        <Link href={workspaceId ? `/${workspaceId}` : "/dashboard"} className="flex items-center gap-2 overflow-hidden">
           <Star size={14} className="text-[#eab308] shrink-0" />
           <Image
             src="/logo-green.png"
-            alt="Logo"
+            alt="TeamOrbit Logo"
             width={24}
             height={18}
             className="h-5 w-auto object-contain shrink-0"
@@ -79,76 +160,103 @@ export function AppSidebar() {
                 initial={{ opacity: 0, x: -6 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -6 }}
-                className="text-sm font-bold text-white tracking-tight truncate"
+                className="text-sm font-bold tracking-tight truncate"
+                style={{ color: "var(--text-primary)" }}
               >
                 TeamOrbit
               </motion.span>
             )}
           </AnimatePresence>
-        </div>
-        {!collapsed && <ChevronDown size={14} className="text-[#64748b] shrink-0" />}
+        </Link>
       </div>
+
+      {/* Workspace Switcher */}
+      {!collapsed && (
+        <div
+          className="p-2.5"
+          style={{ borderBottom: "1px solid var(--border-subtle)" }}
+        >
+          <WorkspaceSwitcher currentWorkspaceId={workspaceId} />
+        </div>
+      )}
 
       {/* Nav */}
       <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto">
-        {navItems.map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className={`clickup-sidebar-item ${isActive(href) ? "active" : ""}`}
-          >
-            <Icon size={16} className="shrink-0 text-[#94a3b8]" />
-            <AnimatePresence>
-              {!collapsed && (
-                <motion.span
-                  initial={{ opacity: 0, x: -6 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -6 }}
-                  className="truncate"
-                >
-                  {label}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </Link>
-        ))}
+        <Link
+          href={workspaceId ? `/${workspaceId}` : "/dashboard"}
+          className={`clickup-sidebar-item ${
+            pathname === `/${workspaceId}` || pathname === "/dashboard" ? "active" : ""
+          }`}
+        >
+          <LayoutDashboard size={16} className="shrink-0" style={{ color: "var(--text-muted)" }} />
+          {!collapsed && <span className="truncate">Overview</span>}
+        </Link>
 
-        {/* PROJECTS Section (Matching Image 3/4/5) */}
+        <Link
+          href={workspaceId ? `/${workspaceId}/notifications` : "/inbox"}
+          className={`clickup-sidebar-item ${
+            pathname.includes("/notifications") || pathname === "/inbox" ? "active" : ""
+          }`}
+        >
+          <Inbox size={16} className="shrink-0" style={{ color: "var(--text-muted)" }} />
+          {!collapsed && <span className="truncate">Inbox</span>}
+        </Link>
+
+        {/* SPACES Section */}
         {!collapsed && (
-          <div className="pt-5 pb-1">
+          <div className="pt-4 pb-1">
             <div className="flex items-center justify-between px-2 mb-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#64748b]">
-                PROJECTS
+              <span
+                className="text-[10px] font-extrabold uppercase tracking-widest"
+                style={{ color: "var(--text-muted)" }}
+              >
+                SPACES
               </span>
               <button
-                id="new-project-btn"
-                className="w-5 h-5 rounded flex items-center justify-center text-[#64748b] hover:text-white hover:bg-[#1e2230] transition-colors"
+                id="new-space-btn"
+                onClick={() => setNewSpaceOpen(true)}
+                title="Create Space"
+                className="w-5 h-5 rounded flex items-center justify-center transition-colors hover:opacity-80"
+                style={{ color: "var(--text-muted)" }}
               >
                 <Plus size={13} />
               </button>
             </div>
 
-            {projects?.map((project) => {
-              const projectActive = isActive(`/projects/${project._id}`);
+            {spaces.map((space) => {
+              const spaceUrl = `/${workspaceId}/${space._id}`;
+              const spaceActive = pathname.startsWith(spaceUrl);
 
               return (
-                <div key={project._id} className="space-y-0.5">
+                <div key={space._id} className="space-y-0.5">
                   <Link
-                    href={`/projects/${project._id}/list`}
-                    className={`clickup-sidebar-item ${projectActive ? "active" : ""}`}
+                    href={`${spaceUrl}/board`}
+                    className={`clickup-sidebar-item ${spaceActive ? "active" : ""}`}
                   >
                     <div
                       className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: project.color || "#10b981" }}
+                      style={{ backgroundColor: space.color || "var(--accent-green)" }}
                     />
-                    <span className="truncate text-xs font-semibold">{project.name}</span>
+                    <span className="truncate text-xs font-semibold">{space.name}</span>
+                    {space.isPrivate && (
+                      <Lock size={10} className="shrink-0 ml-auto" style={{ color: "var(--text-muted)" }} />
+                    )}
                   </Link>
 
-                  {/* Nested Sub-links (List / Board / Calendar) */}
-                  {projectActive && (
-                    <div className="pl-6 space-y-0.5 text-xs">
+                  {/* Sub-links (Board, List, Calendar, Sprints) */}
+                  {spaceActive && (
+                    <div className="pl-5 space-y-0.5 text-xs">
                       <Link
-                        href={`/projects/${project._id}/list`}
+                        href={`${spaceUrl}/board`}
+                        className={`clickup-sidebar-item py-1.5 text-xs ${
+                          pathname.endsWith("/board") ? "active" : ""
+                        }`}
+                      >
+                        <LayoutGrid size={13} className="shrink-0" />
+                        <span>Board</span>
+                      </Link>
+                      <Link
+                        href={`${spaceUrl}/list`}
                         className={`clickup-sidebar-item py-1.5 text-xs ${
                           pathname.endsWith("/list") ? "active" : ""
                         }`}
@@ -157,65 +265,220 @@ export function AppSidebar() {
                         <span>List</span>
                       </Link>
                       <Link
-                        href={`/projects/${project._id}/board`}
+                        href={`${spaceUrl}/calendar`}
                         className={`clickup-sidebar-item py-1.5 text-xs ${
-                          pathname.endsWith("/board") ? "active" : ""
+                          pathname.endsWith("/calendar") ? "active" : ""
                         }`}
                       >
-                        <LayoutGrid size={13} className="shrink-0" />
-                        <span>Board</span>
+                        <Calendar size={13} className="shrink-0" />
+                        <span>Calendar</span>
                       </Link>
-                      <button className="clickup-sidebar-item w-full text-left py-1.5 text-xs text-[#64748b]">
-                        <Plus size={13} className="shrink-0" />
-                        <span>Add list</span>
-                      </button>
+                      <Link
+                        href={`${spaceUrl}/sprint`}
+                        className={`clickup-sidebar-item py-1.5 text-xs ${
+                          pathname.endsWith("/sprint") ? "active" : ""
+                        }`}
+                      >
+                        <Flame size={13} className="shrink-0 text-[#f59e0b]" />
+                        <span>Sprints</span>
+                      </Link>
                     </div>
                   )}
                 </div>
               );
             })}
 
-            {(!projects || projects.length === 0) && (
-              <p className="px-3 py-2 text-xs text-[#64748b]">No projects yet</p>
+            {spaces.length === 0 && (
+              <div className="px-3 py-2 space-y-1">
+                <p className="text-xs" style={{ color: "var(--text-muted)" }}>No spaces yet</p>
+                <button
+                  type="button"
+                  onClick={() => setNewSpaceOpen(true)}
+                  className="flex items-center gap-1.5 text-xs font-medium transition-colors"
+                  style={{ color: "var(--accent-green)" }}
+                >
+                  <Plus size={12} />
+                  <span>Create a Space</span>
+                </button>
+              </div>
             )}
           </div>
         )}
       </nav>
 
-      {/* Bottom User Section (Matching Image 1 & 2) */}
-      <div className="border-t border-[#1e2230] p-2.5 space-y-1">
-        <Link href="/settings/members" className="clickup-sidebar-item text-xs">
-          <Users size={16} className="shrink-0 text-[#94a3b8]" />
+      {/* Bottom Settings & User */}
+      <div
+        className="p-2.5 space-y-1"
+        style={{ borderTop: "1px solid var(--border-color)" }}
+      >
+        <button
+          type="button"
+          onClick={() => setCustomizeOpen(true)}
+          className="clickup-sidebar-item w-full text-left text-xs cursor-pointer"
+        >
+          <Palette size={16} className="shrink-0" style={{ color: "var(--accent-green)" }} />
+          {!collapsed && <span>Theme & Appearance</span>}
+        </button>
+
+        <Link
+          href={workspaceId ? `/${workspaceId}/settings/members` : "/settings/members"}
+          className="clickup-sidebar-item text-xs"
+        >
+          <Users size={16} className="shrink-0" style={{ color: "var(--text-muted)" }} />
           {!collapsed && <span>Members</span>}
         </Link>
 
-        <Link href="/settings/theme" className="clickup-sidebar-item text-xs">
-          <Settings size={16} className="shrink-0 text-[#94a3b8]" />
-          {!collapsed && <span>Settings & Theme</span>}
+        <Link
+          href={workspaceId ? `/${workspaceId}/settings` : "/settings/theme"}
+          className="clickup-sidebar-item text-xs"
+        >
+          <Settings size={16} className="shrink-0" style={{ color: "var(--text-muted)" }} />
+          {!collapsed && <span>Settings</span>}
         </Link>
 
         <button
-          onClick={() => signOut({ fetchOptions: { onSuccess: () => { window.location.href = "/login"; } } })}
-          className="clickup-sidebar-item w-full text-left text-red-400 hover:text-red-300 hover:bg-[#28181a] text-xs"
+          onClick={() =>
+            signOut({
+              fetchOptions: {
+                onSuccess: () => {
+                  window.location.href = "/login";
+                },
+              },
+            })
+          }
+          className="clickup-sidebar-item w-full text-left text-red-500 hover:text-red-400 text-xs cursor-pointer"
         >
           <LogOut size={16} className="shrink-0" />
           {!collapsed && <span>Sign Out</span>}
         </button>
 
         {!collapsed && session?.user && (
-          <div className="flex items-center gap-2.5 mt-2 px-2 py-2 border-t border-[#1e2230] pt-2">
-            <div className="w-7 h-7 rounded-full bg-[#10b981] text-black text-[10px] font-bold flex items-center justify-center shrink-0">
-              JB
+          <div
+            className="flex items-center gap-2.5 mt-2 px-2 py-2 pt-2"
+            style={{ borderTop: "1px solid var(--border-subtle)" }}
+          >
+            <div
+              className="w-7 h-7 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0"
+              style={{ backgroundColor: "var(--accent-green)" }}
+            >
+              {session.user.name
+                ? session.user.name.slice(0, 2).toUpperCase()
+                : session.user.email.slice(0, 2).toUpperCase()}
             </div>
             <div className="overflow-hidden">
-              <p className="text-xs font-semibold text-white truncate">
-                {session.user.name || "Jenish Bhadani"}
+              <p className="text-xs font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                {session.user.name || session.user.email}
               </p>
-              <p className="text-[10px] text-[#64748b] truncate">{session.user.email}</p>
+              <p className="text-[10px] truncate" style={{ color: "var(--text-muted)" }}>{session.user.email}</p>
             </div>
           </div>
         )}
       </div>
+
+      {/* New Space Modal */}
+      {newSpaceOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div
+            className="w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4"
+            style={{
+              backgroundColor: "var(--bg-card)",
+              border: "1px solid var(--border-color)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <h3 className="text-sm font-bold">Create New Space</h3>
+            <form onSubmit={handleCreateSpace} className="space-y-3">
+              <div>
+                <label
+                  className="block text-xs font-medium mb-1"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Space Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  placeholder="e.g. Frontend, Mobile App, Marketing"
+                  value={spaceName}
+                  onChange={(e) => setSpaceName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl text-xs outline-none"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    border: "1px solid var(--border-color)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  className="block text-xs font-medium mb-1"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Color
+                </label>
+                <div className="flex items-center gap-2">
+                  {["#6366f1", "#10b981", "#3b82f6", "#f59e0b", "#ec4899", "#8b5cf6"].map(
+                    (c) => (
+                      <button
+                        type="button"
+                        key={c}
+                        onClick={() => setSpaceColor(c)}
+                        className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
+                          spaceColor === c ? "scale-125 ring-2 ring-offset-1" : ""
+                        }`}
+                        style={{ backgroundColor: c }}
+                      />
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="space-is-private"
+                  checked={isPrivate}
+                  onChange={(e) => setIsPrivate(e.target.checked)}
+                  className="rounded cursor-pointer"
+                />
+                <label
+                  htmlFor="space-is-private"
+                  className="text-xs cursor-pointer"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Make this space private (invite-only)
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setNewSpaceOpen(false)}
+                  className="px-3 py-1.5 text-xs hover:opacity-80 cursor-pointer"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingSpace}
+                  className="px-4 py-1.5 text-white text-xs font-semibold rounded-xl shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                  style={{ backgroundColor: "var(--accent-green)" }}
+                >
+                  {creatingSpace ? "Creating..." : "Create Space"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Customize Theme Modal */}
+      <CustomizeModal
+        isOpen={customizeOpen}
+        onClose={() => setCustomizeOpen(false)}
+      />
     </motion.aside>
   );
 }

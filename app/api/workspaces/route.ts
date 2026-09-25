@@ -1,20 +1,50 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import clientPromise from "@/lib/db/mongodb";
+import { workspacesCol } from "@/lib/db/collections";
 import { headers } from "next/headers";
+import { randomUUID } from "crypto";
 
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const client = await clientPromise;
-  const db = client.db();
-  const workspaces = await db
-    .collection("workspaces")
-    .find({ ownerId: session.user.id })
+  const col = await workspacesCol();
+  // Find all workspaces where user is a member (any status)
+  let workspaces = await col
+    .find({ "members.userId": session.user.id })
     .toArray();
 
-  return NextResponse.json(workspaces);
+  // Auto-provision a default workspace if the user has none, so they are never blocked
+  if (workspaces.length === 0) {
+    const now = new Date();
+    const workspaceId = randomUUID();
+    const defaultWs = {
+      _id: workspaceId,
+      name: session.user.name ? `${session.user.name.split(" ")[0]}'s Workspace` : "My Workspace",
+      slug: `workspace-${Date.now()}`,
+      logoEmoji: "🚀",
+      status: "active" as const,
+      taskSeq: 0,
+      members: [
+        {
+          userId: session.user.id,
+          email: session.user.email,
+          name: session.user.name,
+          role: "owner" as const,
+          status: "active" as const,
+          joinedAt: now,
+        },
+      ],
+      inviteLinks: [],
+      createdBy: session.user.id,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await col.insertOne(defaultWs as Parameters<typeof col.insertOne>[0]);
+    workspaces = [defaultWs as any];
+  }
+
+  return NextResponse.json({ workspaces });
 }
 
 export async function POST(req: Request) {
@@ -22,39 +52,64 @@ export async function POST(req: Request) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { name, logo } = body;
+  const { name, logoEmoji, logoUrl } = body;
 
   if (!name?.trim()) {
     return NextResponse.json({ error: "Workspace name is required" }, { status: 400 });
   }
 
-  const slug = name
+  const baseSlug = name
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
 
-  const client = await clientPromise;
-  const db = client.db();
+  const slug = `${baseSlug}-${Date.now()}`;
+  const col = await workspacesCol();
+
+  // Check slug uniqueness
+  const existing = await col.findOne({ slug });
+  if (existing) {
+    return NextResponse.json({ error: "Slug already taken" }, { status: 409 });
+  }
+
+  const now = new Date();
+  const workspaceId = randomUUID();
 
   const workspace = {
+    _id: workspaceId,
     name: name.trim(),
-    slug: `${slug}-${Date.now()}`,
-    logo: logo || "🏢",
-    ownerId: session.user.id,
-    memberIds: [session.user.id],
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    slug,
+    logoEmoji: logoEmoji || "🏢",
+    logoUrl: logoUrl || undefined,
+    status: "active" as const,
+    taskSeq: 0,
+    members: [
+      {
+        userId: session.user.id,
+        email: session.user.email,
+        name: session.user.name,
+        role: "owner" as const,
+        status: "active" as const,
+        joinedAt: now,
+      },
+    ],
+    inviteLinks: [],
+    createdBy: session.user.id,
+    createdAt: now,
+    updatedAt: now,
   };
 
-  const result = await db.collection("workspaces").insertOne(workspace);
+  await col.insertOne(workspace as Parameters<typeof col.insertOne>[0]);
 
-  // Set as current workspace on user
-  await db.collection("user").updateOne(
+  // Mark user's onboarding as started (set currentWorkspaceId on user)
+  const db = (await import("@/lib/db/collections")).getDb;
+  const dbInstance = await db();
+  await dbInstance.collection("user").updateOne(
     { id: session.user.id },
-    { $set: { currentWorkspaceId: result.insertedId.toString() } }
+    { $set: { currentWorkspaceId: workspaceId } }
   );
 
-  return NextResponse.json({ ...workspace, _id: result.insertedId }, { status: 201 });
+  return NextResponse.json(workspace, { status: 201 });
 }

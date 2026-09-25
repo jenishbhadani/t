@@ -12,11 +12,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#0b0c10]">
+    <div
+      className="flex h-screen overflow-hidden transition-colors duration-200"
+      style={{
+        backgroundColor: "var(--bg-app)",
+        color: "var(--text-primary)",
+      }}
+    >
       <AppSidebar />
       <div className="flex flex-col flex-1 overflow-hidden">
         <AppHeader />
-        <main className="flex-1 overflow-auto bg-[#0b0c10]">
+        <main
+          className="flex-1 overflow-auto transition-colors duration-200"
+          style={{
+            backgroundColor: "var(--bg-app)",
+            color: "var(--text-primary)",
+          }}
+        >
           {children}
         </main>
       </div>

@@ -17,7 +17,7 @@ export async function sendMagicLinkEmail({
   url: string;
 }) {
   await transporter.sendMail({
-    from: process.env.MAILTRAP_FROM || '"TeamOrbit" <noreply@teamorbit.app>',
+    from: process.env.MAILTRAP_FROM || '"TeamOrbit" <noreply@localhost>',
     to,
     subject: "Sign in to TeamOrbit",
     html: `

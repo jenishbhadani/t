@@ -13,6 +13,8 @@ import {
   FolderKanban,
 } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -24,7 +26,17 @@ const STAT_COLORS = [
 ];
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { data: session } = useSession();
+  const { data: wsData } = useSWR<any>("/api/workspaces", fetcher);
+  const workspaces = Array.isArray(wsData) ? wsData : (wsData?.workspaces || []);
+
+  useEffect(() => {
+    if (workspaces.length > 0) {
+      router.replace(`/${workspaces[0]._id}`);
+    }
+  }, [workspaces, router]);
+
   const { data: projects } = useSWR("/api/projects", fetcher);
   const { data: tasks } = useSWR("/api/tasks", fetcher);
 

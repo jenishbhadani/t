@@ -42,6 +42,8 @@ interface KanbanBoardProps {
   onTaskClick?: (task: Task) => void;
 }
 
+import { getPriority } from "@/lib/priority";
+
 function TaskCard({
   task,
   isDragging = false,
@@ -60,19 +62,36 @@ function TaskCard({
     opacity: isSortableDragging ? 0.3 : 1,
   };
 
+  const prio = getPriority(task.priority);
+
   return (
     <div
       ref={setNodeRef}
-      style={style}
       {...attributes}
       {...listeners}
       onClick={onClick}
-      className={`bg-[#1a1d2a] border border-[#272b3c] rounded-xl p-3.5 select-none transition-all cursor-pointer hover:border-[#3d4560] ${
-        isDragging ? "scale-105 shadow-2xl border-[#10b981]" : ""
+      className={`rounded-xl p-3.5 select-none transition-all cursor-pointer shadow-xs ${
+        isDragging ? "scale-105 shadow-2xl" : ""
       }`}
+      style={{
+        ...style,
+        backgroundColor: "var(--bg-card)",
+        border: `1px solid ${isDragging ? "var(--accent-green)" : "var(--border-color)"}`,
+      }}
     >
       <div className="flex items-start justify-between gap-2 mb-2">
-        <p className="text-xs font-semibold text-white leading-snug line-clamp-2">{task.title}</p>
+        <p
+          className="text-xs font-semibold leading-snug line-clamp-2"
+          style={{ color: "var(--text-primary)" }}
+        >
+          {task.title}
+        </p>
+        <span
+          className="text-[11px] px-1.5 py-0.5 rounded border flex items-center gap-1 shrink-0 font-medium"
+          style={{ backgroundColor: `${prio.color}15`, borderColor: `${prio.color}40`, color: prio.color }}
+        >
+          <span>{prio.icon}</span>
+        </span>
       </div>
 
       {/* Tags */}
@@ -81,7 +100,12 @@ function TaskCard({
           {task.tags.map((t) => (
             <span
               key={t}
-              className="bg-[#262b3d] text-[#cbd5e1] border border-[#343a52] text-[10px] px-2 py-0.5 rounded-full font-normal"
+              className="text-[10px] px-2 py-0.5 rounded-full font-normal"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                color: "var(--text-secondary)",
+                border: "1px solid var(--border-color)",
+              }}
             >
               {t}
             </span>
@@ -90,19 +114,28 @@ function TaskCard({
       )}
 
       {/* Footer */}
-      <div className="flex items-center justify-between pt-2 border-t border-[#232738] text-[11px] text-[#94a3b8]">
+      <div
+        className="flex items-center justify-between pt-2 text-[11px]"
+        style={{
+          borderTop: "1px solid var(--border-subtle)",
+          color: "var(--text-muted)",
+        }}
+      >
         <div className="flex items-center gap-1">
-          <span className="text-[10px] font-mono text-[#64748b]">#1</span>
+          <span className="text-[10px] font-mono" style={{ color: "var(--text-muted)" }}>#1</span>
         </div>
 
         <div className="flex items-center gap-2">
           {task.dueDate && (
-            <div className="flex items-center gap-1 text-[11px] text-[#94a3b8]">
+            <div className="flex items-center gap-1 text-[11px]" style={{ color: "var(--text-secondary)" }}>
               <Calendar size={11} />
               {new Date(task.dueDate).toLocaleDateString("en", { month: "short", day: "numeric" })}
             </div>
           )}
-          <div className="w-5 h-5 rounded-full bg-[#10b981] text-black text-[9px] font-bold flex items-center justify-center">
+          <div
+            className="w-5 h-5 rounded-full text-white text-[9px] font-bold flex items-center justify-center shadow-xs"
+            style={{ backgroundColor: "var(--accent-green)" }}
+          >
             JB
           </div>
         </div>
@@ -138,15 +171,29 @@ function KanbanColumn({
   }
 
   return (
-    <div className="bg-[#141620] border border-[#242838] rounded-2xl p-3 flex flex-col min-w-[300px] max-w-[300px] h-full">
+    <div
+      className="rounded-2xl p-3 flex flex-col min-w-[300px] max-w-[300px] h-full shadow-xs transition-colors"
+      style={{
+        backgroundColor: "var(--bg-surface)",
+        border: "1px solid var(--border-color)",
+      }}
+    >
       {/* Column Header */}
       <div className="flex items-center justify-between mb-3 px-1 py-1">
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: status.color }} />
-          <span className="text-xs font-bold text-white uppercase tracking-wider">{status.name}</span>
           <span
-            className="text-[11px] font-semibold px-2 py-0.5 rounded-full text-white/80"
-            style={{ backgroundColor: `${status.color}33` }}
+            className="text-xs font-bold uppercase tracking-wider"
+            style={{ color: "var(--text-primary)" }}
+          >
+            {status.name}
+          </span>
+          <span
+            className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+            style={{
+              backgroundColor: `${status.color}22`,
+              color: status.color,
+            }}
           >
             {tasks.length}
           </span>
@@ -154,11 +201,15 @@ function KanbanColumn({
         <div className="flex items-center gap-1">
           <button
             onClick={() => setIsAdding(true)}
-            className="w-6 h-6 rounded flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-[#222638] transition-colors"
+            className="w-6 h-6 rounded flex items-center justify-center transition-colors cursor-pointer hover:opacity-80"
+            style={{ color: "var(--text-muted)" }}
           >
             <Plus size={14} />
           </button>
-          <button className="w-6 h-6 rounded flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-[#222638] transition-colors">
+          <button
+            className="w-6 h-6 rounded flex items-center justify-center transition-colors cursor-pointer hover:opacity-80"
+            style={{ color: "var(--text-muted)" }}
+          >
             <MoreHorizontal size={14} />
           </button>
         </div>

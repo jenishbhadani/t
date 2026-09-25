@@ -19,6 +19,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { TaskDetailModal, TaskItem } from "@/components/tasks/TaskDetailModal";
+import { getPriority, PRIORITIES } from "@/lib/priority";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -44,6 +45,7 @@ export default function ProjectListPage() {
   );
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("all");
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [addingToStatus, setAddingToStatus] = useState<string | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState("");
@@ -74,9 +76,18 @@ export default function ProjectListPage() {
     mutate();
   }
 
-  const filteredTasks = tasks.filter((t) =>
-    t.title.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredTasks = tasks.filter((t) => {
+    const matchesSearch =
+      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (t.tags && t.tags.some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()))) ||
+      (t.assigneeName && t.assigneeName.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    const prioObj = getPriority(t.priority);
+    const matchesPriority =
+      priorityFilter === "all" || prioObj.id === priorityFilter;
+
+    return matchesSearch && matchesPriority;
+  });
 
   return (
     <div className="h-full flex flex-col bg-[#0b0c10] text-[#e2e8f0] p-4 sm:p-6 overflow-hidden">
@@ -117,12 +128,19 @@ export default function ProjectListPage() {
           <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
             Status <ChevronDown size={13} className="text-[#64748b]" />
           </button>
-          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
-            Priority <ChevronDown size={13} className="text-[#64748b]" />
-          </button>
-          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
-            Assignee <ChevronDown size={13} className="text-[#64748b]" />
-          </button>
+          {/* Priority Select Filter */}
+          <select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="clickup-input text-xs bg-[#1a1d2b] border-[#2c3246] text-[#cbd5e1] outline-none cursor-pointer"
+          >
+            <option value="all">All Priorities</option>
+            {PRIORITIES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.icon} {p.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -179,56 +197,68 @@ export default function ProjectListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {groupTasks.map((task) => (
-                    <tr
-                      key={task._id}
-                      onClick={() => setSelectedTask(task)}
-                      className="cursor-pointer hover:bg-[#1f2333] transition-colors"
-                    >
-                      <td className="text-center" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={task.status === "done"}
-                          onChange={(e) => {
-                            handleUpdateTask(task._id, { status: e.target.checked ? "done" : "todo" });
-                          }}
-                          className="w-4 h-4 rounded border-[#343b52] accent-[#10b981] bg-[#1a1d2b] cursor-pointer"
-                        />
-                      </td>
-                      <td className="font-medium text-white flex items-center gap-2 py-3.5">
-                        <span className="text-sm">{task.title}</span>
-                        {task.tags?.map((t) => (
+                  {groupTasks.map((task) => {
+                    const prioObj = getPriority(task.priority);
+
+                    return (
+                      <tr
+                        key={task._id}
+                        onClick={() => setSelectedTask(task)}
+                        className="cursor-pointer hover:bg-[#1f2333] transition-colors"
+                      >
+                        <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={task.status === "done"}
+                            onChange={(e) => {
+                              handleUpdateTask(task._id, { status: e.target.checked ? "done" : "todo" });
+                            }}
+                            className="w-4 h-4 rounded border-[#343b52] accent-[#10b981] bg-[#1a1d2b] cursor-pointer"
+                          />
+                        </td>
+                        <td className="font-medium text-white flex items-center gap-2 py-3.5">
+                          <span className="text-sm">{task.title}</span>
+                          {task.tags?.map((t) => (
+                            <span
+                              key={t}
+                              className="bg-[#262b3c] text-[#cbd5e1] border border-[#38405c] text-[10px] px-2 py-0.5 rounded-full font-normal"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-1.5 text-xs text-[#cbd5e1]">
+                            <span className="w-5 h-5 rounded-full bg-[#10b981] text-black text-[9px] font-bold flex items-center justify-center">
+                              JB
+                            </span>
+                            <span>{task.assigneeName || "Jenish Bhadani"}</span>
+                          </div>
+                        </td>
+                        <td className="text-xs text-[#94a3b8]">
+                          {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "-"}
+                        </td>
+                        <td>
                           <span
-                            key={t}
-                            className="bg-[#262b3c] text-[#cbd5e1] border border-[#38405c] text-[10px] px-2 py-0.5 rounded-full font-normal"
+                            className="text-xs px-2 py-1 rounded-lg border inline-flex items-center gap-1.5 font-medium"
+                            style={{
+                              backgroundColor: `${prioObj.color}15`,
+                              borderColor: `${prioObj.color}40`,
+                              color: prioObj.color,
+                            }}
                           >
-                            {t}
+                            <span>{prioObj.icon}</span>
+                            <span>{prioObj.name}</span>
                           </span>
-                        ))}
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-1.5 text-xs text-[#cbd5e1]">
-                          <span className="w-5 h-5 rounded-full bg-[#10b981] text-black text-[9px] font-bold flex items-center justify-center">
-                            JB
-                          </span>
-                          <span>{task.assigneeName || "Jenish Bhadani"}</span>
-                        </div>
-                      </td>
-                      <td className="text-xs text-[#94a3b8]">
-                        {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "-"}
-                      </td>
-                      <td>
-                        <span className="text-xs px-2 py-0.5 rounded bg-[#222738] text-[#cbd5e1] border border-[#323a54]">
-                          {task.priority || "No Priority"}
-                        </span>
-                      </td>
-                      <td className="text-right" onClick={(e) => e.stopPropagation()}>
-                        <button className="p-1 hover:text-white text-[#94a3b8] rounded hover:bg-[#2c3246]">
-                          <MoreHorizontal size={15} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                          <button className="p-1 hover:text-white text-[#94a3b8] rounded hover:bg-[#2c3246]">
+                            <MoreHorizontal size={15} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
 
                   {/* Inline Add Task Row */}
                   {addingToStatus === group.id ? (

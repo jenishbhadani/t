@@ -40,15 +40,24 @@ export interface TaskItem {
   title: string;
   description?: string;
   status: string;
+  statusId?: string;
   priority?: string;
   startDate?: string;
   dueDate?: string;
   assigneeName?: string;
   assigneeEmail?: string;
   tags?: string[];
+  seqNumber?: number;
+  workspaceId?: string;
+  spaceId?: string;
+  listId?: string;
+  storyPoints?: number;
+  sprintId?: string;
   subtasks?: { id: string; title: string; completed: boolean }[];
   dependencies?: { id: string; title: string }[];
   comments?: { id: string; author: string; text: string; createdAt: string }[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 interface TaskDetailModalProps {
@@ -58,19 +67,13 @@ interface TaskDetailModalProps {
   onUpdate: (taskId: string, updates: Partial<TaskItem>) => void;
 }
 
+import { PRIORITIES } from "@/lib/priority";
+
 const STATUSES = [
   { id: "todo", name: "Todo", color: "#94a3b8" },
   { id: "in-progress", name: "In Progress", color: "#3b82f6" },
   { id: "review", name: "Review", color: "#a855f7" },
   { id: "done", name: "Done", color: "#10b981" },
-];
-
-const PRIORITIES = [
-  { id: "no-priority", name: "No Priority", icon: "😶", color: "#64748b" },
-  { id: "urgent", name: "Urgent", icon: "🔴", color: "#ef4444" },
-  { id: "high", name: "High", icon: "🟠", color: "#f97316" },
-  { id: "medium", name: "Medium", icon: "🟡", color: "#eab308" },
-  { id: "low", name: "Low", icon: "🔵", color: "#3b82f6" },
 ];
 
 export function TaskDetailModal({ task, projectName = "Project", onClose, onUpdate }: TaskDetailModalProps) {

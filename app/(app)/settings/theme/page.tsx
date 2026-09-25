@@ -1,185 +1,362 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Sun, Moon, Monitor } from "lucide-react";
-
-const ACCENT_COLORS = [
-  { id: "forest", name: "Forest", color: "#10b981", border: "#059669" },
-  { id: "indigo", name: "Indigo", color: "#6366f1", border: "#4f46e5" },
-  { id: "black", name: "Black", color: "#1e293b", border: "#0f172a" },
-  { id: "purple", name: "Purple", color: "#a855f7", border: "#9333ea" },
-  { id: "blue", name: "Blue", color: "#3b82f6", border: "#2563eb" },
-  { id: "pink", name: "Pink", color: "#ec4899", border: "#db2777" },
-  { id: "violet", name: "Violet", color: "#8b5cf6", border: "#7c3aed" },
-  { id: "orange", name: "Orange", color: "#f97316", border: "#ea580c" },
-  { id: "teal", name: "Teal", color: "#14b8a6", border: "#0d9488" },
-  { id: "bronze", name: "Bronze", color: "#d97706", border: "#b45309" },
-  { id: "mint", name: "Mint", color: "#10b981", border: "#059669" },
-];
-
-const APPEARANCE_MODES = [
-  { id: "light", name: "Light", desc: "Clean light interface", icon: Sun },
-  { id: "dark", name: "Dark", desc: "Sleek dark interface", icon: Moon },
-  {
-    id: "system",
-    name: "System",
-    desc: "Sync with OS preferences",
-    icon: Monitor,
-  },
-];
+import { Check, Save } from "lucide-react";
+import {
+  useTheme,
+  THEME_COLORS,
+  type AppearanceMode,
+  type ThemeColor,
+} from "@/components/providers/ThemeProvider";
 
 export default function ThemeSettingsPage() {
-  const [selectedAccent, setSelectedAccent] = useState("forest");
-  const [selectedAppearance, setSelectedAppearance] = useState("system");
-  const [themeSaved, setThemeSaved] = useState(false);
-  const [appearanceSaved, setAppearanceSaved] = useState(false);
+  const {
+    appearance,
+    themeColorId,
+    themeColor,
+    setAppearance,
+    setThemeColorId,
+  } = useTheme();
 
-  function handleSaveTheme() {
-    setThemeSaved(true);
-    setTimeout(() => setThemeSaved(false), 2500);
-  }
+  const [savedNotice, setSavedNotice] = useState(false);
 
-  function handleSaveAppearance() {
-    setAppearanceSaved(true);
-    setTimeout(() => setAppearanceSaved(false), 2500);
-  }
+  // Draft states – what the user is previewing before saving
+  const [draftAppearance, setDraftAppearance] = useState<AppearanceMode | null>(null);
+  const [draftColorId, setDraftColorId] = useState<string | null>(null);
+
+  const activeAppearance = draftAppearance ?? appearance;
+  const activeColorId = draftColorId ?? themeColorId;
+  const activeColor = THEME_COLORS.find((c) => c.id === activeColorId) || themeColor;
+
+  const hasChanges =
+    (draftAppearance !== null && draftAppearance !== appearance) ||
+    (draftColorId !== null && draftColorId !== themeColorId);
+
+  const handleSelectAppearance = (mode: AppearanceMode) => {
+    setDraftAppearance(mode);
+    // Live-preview immediately via ThemeProvider
+    setAppearance(mode);
+  };
+
+  const handleSelectColor = (color: ThemeColor) => {
+    setDraftColorId(color.id);
+    // Live-preview immediately via ThemeProvider
+    setThemeColorId(color.id);
+  };
+
+  const handleSave = () => {
+    // Already applied via ThemeProvider; just clear draft + show notice
+    setDraftAppearance(null);
+    setDraftColorId(null);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2500);
+  };
 
   return (
     <div className="space-y-6">
-      {/* Page Title Header (Matching Image 2) */}
-      <div>
-        <span className="text-[10px] font-bold uppercase tracking-widest text-[#10b981]">
-          PREFERENCES
-        </span>
-        <h1 className="text-2xl font-extrabold text-white mt-0.5">Theme</h1>
-        <p className="text-xs text-[#94a3b8] mt-1">
-          Choose the accent color for this workspace and how the app looks on
-          your screen.
-        </p>
-      </div>
-
-      {/* Card 1: WORKSPACE THEME (Matching Image 2) */}
-      <div className="bg-[#141620] border border-[#242838] rounded-2xl p-6 shadow-sm space-y-5">
+      {/* Title Header */}
+      <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xs font-bold uppercase tracking-wider text-white">
-            WORKSPACE THEME
-          </h2>
-          <p className="text-xs text-[#94a3b8] mt-1">
-            Set the accent color every member sees in this workspace. Changes
-            apply instantly as a preview.
+          <h1
+            className="text-xl font-bold"
+            style={{ color: "var(--text-primary)" }}
+          >
+            Theme &amp; Appearance
+          </h1>
+          <p
+            className="text-xs mt-1"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Customize how TeamOrbit looks on your device and set your workspace
+            accent color.
           </p>
         </div>
 
-        {/* Color Swatches Grid */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 pt-2">
-          {ACCENT_COLORS.map((item) => {
-            const isSelected = selectedAccent === item.id;
+        {/* Save Button */}
+        <button
+          type="button"
+          onClick={handleSave}
+          className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition-all"
+          style={{
+            backgroundColor: savedNotice
+              ? "var(--accent-green)"
+              : "var(--accent-green)",
+            color: "#fff",
+            opacity: savedNotice ? 0.85 : 1,
+            cursor: "pointer",
+          }}
+        >
+          {savedNotice ? (
+            <>
+              <Check size={15} />
+              Saved!
+            </>
+          ) : (
+            <>
+              <Save size={15} />
+              Save Changes
+            </>
+          )}
+        </button>
+      </div>
 
-            return (
+      {/* Main Settings Card */}
+      <div
+        className="rounded-2xl p-6 max-w-xl shadow-sm space-y-6"
+        style={{
+          backgroundColor: "var(--bg-card)",
+          border: "1px solid var(--border-color)",
+        }}
+      >
+        {/* ── Section 1: Appearance ── */}
+        <div className="space-y-3">
+          <h2
+            className="text-xs font-bold uppercase tracking-wider"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Appearance
+          </h2>
+
+          <div className="grid grid-cols-3 gap-4 max-w-md">
+            {/* Card: Light */}
+            <div className="space-y-2 text-center">
               <button
-                key={item.id}
-                onClick={() => setSelectedAccent(item.id)}
-                className={`flex flex-col items-center justify-center p-3.5 rounded-xl border transition-all ${
-                  isSelected
-                    ? "bg-[#1b2230] border-[#10b981] ring-1 ring-[#10b981]"
-                    : "bg-[#181b28] border-[#25293b] hover:bg-[#1e2334]"
-                }`}
+                type="button"
+                onClick={() => handleSelectAppearance("light")}
+                className="w-full aspect-[16/10] rounded-2xl p-1.5 transition-all outline-none text-left flex flex-col justify-center"
+                style={{
+                  border:
+                    activeAppearance === "light"
+                      ? `2px solid ${activeColor.swatch}`
+                      : "1px solid var(--border-color)",
+                  boxShadow:
+                    activeAppearance === "light"
+                      ? `0 0 0 3px ${activeColor.swatch}33`
+                      : "none",
+                }}
               >
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center shadow-inner mb-2"
-                  style={{ backgroundColor: item.color }}
-                >
-                  {isSelected && (
-                    <Check size={14} className="text-white drop-shadow" />
-                  )}
+                {/* Light UI Mockup */}
+                <div className="w-full h-full bg-[#f8fafc] rounded-xl border border-gray-200/80 p-2 flex gap-2 overflow-hidden shadow-inner">
+                  <div className="w-5 flex flex-col gap-1.5 shrink-0">
+                    <div
+                      className="w-4 h-4 rounded-md transition-colors"
+                      style={{ backgroundColor: activeColor.swatch }}
+                    />
+                    <div className="w-4 h-3.5 rounded bg-[#e2e8f0]" />
+                    <div className="w-4 h-3.5 rounded bg-[#e2e8f0]" />
+                  </div>
+                  <div className="flex-1 flex flex-col justify-between py-0.5">
+                    <div className="w-10 h-2 rounded-full bg-[#e2e8f0]" />
+                    <div
+                      className="w-9 h-2.5 rounded-full transition-colors"
+                      style={{ backgroundColor: activeColor.swatch }}
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <div
+                        className="w-1.5 h-1.5 rounded-full shrink-0 transition-colors"
+                        style={{ backgroundColor: activeColor.swatch }}
+                      />
+                      <div className="w-12 h-1.5 rounded-full bg-[#e2e8f0]" />
+                    </div>
+                  </div>
                 </div>
-                <span className="text-xs font-semibold text-white">
-                  {item.name}
-                </span>
               </button>
-            );
-          })}
-        </div>
+              <span
+                className="text-xs block font-medium"
+                style={{
+                  color:
+                    activeAppearance === "light"
+                      ? "var(--text-primary)"
+                      : "var(--text-muted)",
+                  fontWeight: activeAppearance === "light" ? 700 : 500,
+                }}
+              >
+                Light
+              </span>
+            </div>
 
-        {/* Action Footer */}
-        <div className="flex items-center justify-between pt-4 border-t border-[#232736]">
-          <span className="text-xs text-[#64748b]">
-            {themeSaved ? "✓ Changes saved" : "All changes saved"}
-          </span>
-          <div className="flex items-center gap-3">
-            <button className="text-xs text-[#94a3b8] hover:text-white px-3 py-1.5">
-              CANCEL
-            </button>
-            <button
-              onClick={handleSaveTheme}
-              className="btn-clickup-green py-2 px-4 text-xs font-semibold uppercase tracking-wider"
-            >
-              SAVE CHANGES
-            </button>
+            {/* Card: Dark */}
+            <div className="space-y-2 text-center">
+              <button
+                type="button"
+                onClick={() => handleSelectAppearance("dark")}
+                className="w-full aspect-[16/10] rounded-2xl p-1.5 transition-all outline-none text-left flex flex-col justify-center"
+                style={{
+                  border:
+                    activeAppearance === "dark"
+                      ? `2px solid ${activeColor.swatch}`
+                      : "1px solid var(--border-color)",
+                  boxShadow:
+                    activeAppearance === "dark"
+                      ? `0 0 0 3px ${activeColor.swatch}33`
+                      : "none",
+                }}
+              >
+                {/* Dark UI Mockup */}
+                <div className="w-full h-full bg-[#18181b] rounded-xl border border-[#27272a] p-2 flex gap-2 overflow-hidden shadow-inner">
+                  <div className="w-5 flex flex-col gap-1.5 shrink-0">
+                    <div
+                      className="w-4 h-4 rounded-md transition-colors"
+                      style={{ backgroundColor: activeColor.swatch }}
+                    />
+                    <div className="w-4 h-3.5 rounded bg-[#27272a]" />
+                    <div className="w-4 h-3.5 rounded bg-[#27272a]" />
+                  </div>
+                  <div className="flex-1 flex flex-col justify-between py-0.5">
+                    <div className="w-10 h-2 rounded-full bg-[#27272a]" />
+                    <div
+                      className="w-9 h-2.5 rounded-full transition-colors"
+                      style={{ backgroundColor: activeColor.swatch }}
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <div
+                        className="w-1.5 h-1.5 rounded-full shrink-0 transition-colors"
+                        style={{ backgroundColor: activeColor.swatch }}
+                      />
+                      <div className="w-12 h-1.5 rounded-full bg-[#27272a]" />
+                    </div>
+                  </div>
+                </div>
+              </button>
+              <span
+                className="text-xs block font-medium"
+                style={{
+                  color:
+                    activeAppearance === "dark"
+                      ? "var(--text-primary)"
+                      : "var(--text-muted)",
+                  fontWeight: activeAppearance === "dark" ? 700 : 500,
+                }}
+              >
+                Dark
+              </span>
+            </div>
+
+            {/* Card: Auto (Split 50/50) */}
+            <div className="space-y-2 text-center">
+              <button
+                type="button"
+                onClick={() => handleSelectAppearance("auto")}
+                className="w-full aspect-[16/10] rounded-2xl p-1.5 transition-all outline-none text-left flex flex-col justify-center"
+                style={{
+                  border:
+                    activeAppearance === "auto"
+                      ? `2px solid ${activeColor.swatch}`
+                      : "1px solid var(--border-color)",
+                  boxShadow:
+                    activeAppearance === "auto"
+                      ? `0 0 0 3px ${activeColor.swatch}33`
+                      : "none",
+                }}
+              >
+                {/* Split UI Mockup */}
+                <div className="w-full h-full rounded-xl border border-gray-200/80 flex overflow-hidden shadow-inner">
+                  {/* Left 50% - Light */}
+                  <div className="w-1/2 bg-[#f8fafc] p-2 flex gap-1.5 overflow-hidden border-r border-gray-300">
+                    <div className="w-4 flex flex-col gap-1.5 shrink-0">
+                      <div
+                        className="w-3.5 h-3.5 rounded-md transition-colors"
+                        style={{ backgroundColor: activeColor.swatch }}
+                      />
+                      <div className="w-3.5 h-3 rounded bg-[#e2e8f0]" />
+                      <div className="w-3.5 h-3 rounded bg-[#e2e8f0]" />
+                    </div>
+                    <div className="flex-1 flex flex-col justify-between py-0.5 overflow-hidden">
+                      <div className="w-6 h-2 rounded-full bg-[#e2e8f0]" />
+                      <div
+                        className="w-5 h-2.5 rounded-full transition-colors"
+                        style={{ backgroundColor: activeColor.swatch }}
+                      />
+                      <div
+                        className="w-1.5 h-1.5 rounded-full shrink-0 transition-colors"
+                        style={{ backgroundColor: activeColor.swatch }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Right 50% - Dark */}
+                  <div className="w-1/2 bg-[#18181b] p-2 flex gap-1.5 overflow-hidden">
+                    <div className="w-4 flex flex-col gap-1.5 shrink-0">
+                      <div
+                        className="w-3.5 h-3.5 rounded-md transition-colors"
+                        style={{ backgroundColor: activeColor.swatch }}
+                      />
+                      <div className="w-3.5 h-3 rounded bg-[#27272a]" />
+                      <div className="w-3.5 h-3 rounded bg-[#27272a]" />
+                    </div>
+                    <div className="flex-1 flex flex-col justify-between py-0.5 overflow-hidden">
+                      <div className="w-6 h-2 rounded-full bg-[#27272a]" />
+                      <div
+                        className="w-5 h-2.5 rounded-full transition-colors"
+                        style={{ backgroundColor: activeColor.swatch }}
+                      />
+                      <div className="w-6 h-1.5 rounded-full bg-[#27272a]" />
+                    </div>
+                  </div>
+                </div>
+              </button>
+              <span
+                className="text-xs block font-medium"
+                style={{
+                  color:
+                    activeAppearance === "auto"
+                      ? "var(--text-primary)"
+                      : "var(--text-muted)",
+                  fontWeight: activeAppearance === "auto" ? 700 : 500,
+                }}
+              >
+                Auto
+              </span>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Card 2: APPEARANCE (Matching Image 2) */}
-      <div className="bg-[#141620] border border-[#242838] rounded-2xl p-6 shadow-sm space-y-5">
-        <div>
-          <h2 className="text-xs font-bold uppercase tracking-wider text-white">
-            APPEARANCE
+        {/* ── Section 2: ClickUp theme (Color Palette) ── */}
+        <div className="space-y-4 pt-2">
+          <h2
+            className="text-sm font-semibold"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Accent Color
           </h2>
-          <p className="text-xs text-[#94a3b8] mt-1">
-            Light, dark, or match your system &mdash; this is personal to your
-            account and only affects what you see.
-          </p>
-        </div>
 
-        {/* Appearance Mode Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-          {APPEARANCE_MODES.map(({ id, name, desc, icon: Icon }) => {
-            const isSelected = selectedAppearance === id;
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg">
+            {THEME_COLORS.map((item) => {
+              const isSelected = activeColorId === item.id;
 
-            return (
-              <button
-                key={id}
-                onClick={() => setSelectedAppearance(id)}
-                className={`relative flex items-center gap-3.5 p-4 rounded-xl border text-left transition-all ${
-                  isSelected
-                    ? "bg-[#1b2230] border-[#10b981] ring-1 ring-[#10b981]"
-                    : "bg-[#181b28] border-[#25293b] hover:bg-[#1e2334]"
-                }`}
-              >
-                <div className="w-10 h-10 rounded-xl bg-[#252b3d] flex items-center justify-center shrink-0 text-[#10b981]">
-                  <Icon size={18} />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-white">{name}</h3>
-                  <p className="text-[11px] text-[#94a3b8] mt-0.5">{desc}</p>
-                </div>
-                {isSelected && (
-                  <Check
-                    size={14}
-                    className="absolute top-3 right-3 text-[#10b981]"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectColor(item)}
+                  className="flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-semibold transition-all outline-none"
+                  style={{
+                    border: isSelected
+                      ? `2px solid ${item.swatch}`
+                      : "1px solid var(--border-color)",
+                    backgroundColor: isSelected
+                      ? `${item.swatch}18`
+                      : "var(--bg-surface)",
+                    color: isSelected ? item.swatch : "var(--text-secondary)",
+                  }}
+                >
+                  {/* Rounded Color Swatch */}
+                  <div
+                    className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-transform shadow-xs"
+                    style={{ backgroundColor: item.swatch }}
+                  >
+                    {isSelected && (
+                      <Check
+                        size={12}
+                        className="text-white drop-shadow stroke-[3]"
+                      />
+                    )}
+                  </div>
 
-        {/* Action Footer */}
-        <div className="flex items-center justify-between pt-4 border-t border-[#232736]">
-          <span className="text-xs text-[#64748b]">
-            {appearanceSaved ? "✓ Changes saved" : "All changes saved"}
-          </span>
-          <div className="flex items-center gap-3">
-            <button className="text-xs text-[#94a3b8] hover:text-white px-3 py-1.5">
-              CANCEL
-            </button>
-            <button
-              onClick={handleSaveAppearance}
-              className="btn-clickup-green py-2 px-4 text-xs font-semibold uppercase tracking-wider"
-            >
-              SAVE CHANGES
-            </button>
+                  <span className="truncate">{item.name}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

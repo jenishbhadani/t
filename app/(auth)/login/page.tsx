@@ -1,13 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Layers, ArrowRight, Mail, CheckCircle2, AlertCircle } from "lucide-react";
 
-export default function LoginPage() {
+function LoginForm() {
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get("redirect") || searchParams.get("callbackUrl") || "/";
+  const isInvite = redirectParam.includes("/invite/");
+
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSent, setIsSent] = useState(false);
@@ -21,9 +26,13 @@ export default function LoginPage() {
     setError("");
 
     try {
+      const callbackURL = redirectParam.startsWith("http")
+        ? redirectParam
+        : `${window.location.origin}${redirectParam.startsWith("/") ? redirectParam : `/${redirectParam}`}`;
+
       const { error: authError } = await authClient.signIn.magicLink({
         email,
-        callbackURL: "/onboarding/create-workspace",
+        callbackURL,
       });
 
       if (authError) {
@@ -71,10 +80,21 @@ export default function LoginPage() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">Sign in</h1>
+              <h1 className="text-3xl font-bold text-gray-900 mb-2">
+                {isInvite ? "Join Workspace" : "Sign in"}
+              </h1>
               <p className="text-gray-500 text-[15px] mb-8 leading-relaxed">
-                Welcome back. Sign in to pick up where you left off.
+                {isInvite
+                  ? "Sign in to accept your team invitation and access your workspace."
+                  : "Welcome back. Sign in to pick up where you left off."}
               </p>
+
+              {isInvite && (
+                <div className="mb-6 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+                  <span className="text-base">✨</span>
+                  <span>You&apos;ll be redirected straight into the workspace after signing in.</span>
+                </div>
+              )}
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 {/* Email field */}
@@ -251,5 +271,19 @@ export default function LoginPage() {
         </div>
       </motion.div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <div className="w-8 h-8 rounded-full border-2 border-[#10b981] border-t-transparent animate-spin" />
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }
