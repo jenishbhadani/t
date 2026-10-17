@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { X, Check } from "lucide-react";
 import {
   useTheme,
@@ -32,6 +32,16 @@ export function CustomizeModal({
     "Navigation" | "Home" | "Sections" | "Themes"
   >(initialTab);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const tabs: Array<"Navigation" | "Home" | "Sections" | "Themes"> = [
@@ -42,8 +52,12 @@ export function CustomizeModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in select-none">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in select-none"
+      onClick={onClose}
+    >
       <div
+        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-5 relative transition-colors duration-200"
         style={{
           backgroundColor: "var(--bg-card)",

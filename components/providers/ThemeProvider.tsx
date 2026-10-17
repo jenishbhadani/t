@@ -106,8 +106,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       root.style.setProperty("--bg-app", "#f8fafc");
       root.style.setProperty("--bg-sidebar", "#ffffff");
       root.style.setProperty("--bg-header", "#ffffff");
-      root.style.setProperty("--bg-surface", "#ffffff");
-      root.style.setProperty("--bg-surface-hover", "#f1f5f9");
+      root.style.setProperty("--bg-surface", "#f1f5f9");
+      root.style.setProperty("--bg-surface-hover", "#e2e8f0");
       root.style.setProperty("--bg-card", "#ffffff");
       root.style.setProperty("--bg-card-hover", "#f8fafc");
       root.style.setProperty("--border-color", "#e2e8f0");

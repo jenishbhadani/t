@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { workspacesCol } from "@/lib/db/collections";
+import { workspacesCol, getDb } from "@/lib/db/collections";
 import { headers } from "next/headers";
 
 export default async function HomePage() {
@@ -12,6 +12,43 @@ export default async function HomePage() {
     redirect("/login");
   }
 
+  // Check if user has completed onboarding
+  const db = await getDb();
+  const userDoc = await db.collection("user").findOne({ id: session.user.id });
+  const onboardingCompleted = userDoc?.onboardingCompleted === true;
+
+  // If onboarding not completed, check if they have any workspace at all
+  if (!onboardingCompleted) {
+    const col = await workspacesCol();
+    const existingWorkspace = await col.findOne({
+      "members.userId": session.user.id,
+    });
+
+    if (!existingWorkspace) {
+      // No workspace at all → create workspace first
+      redirect("/onboarding/create-workspace");
+    }
+
+    // Has workspace but onboarding not marked complete → send to create project
+    // Check if workspace has any spaces
+    const spacesCollection = db.collection("spaces");
+    const spaceCount = await spacesCollection.countDocuments({
+      workspaceId: existingWorkspace._id,
+      isArchived: false,
+    });
+
+    if (spaceCount === 0) {
+      redirect("/onboarding/create-project");
+    }
+
+    // They have workspace + spaces, mark onboarding complete and continue
+    await db.collection("user").updateOne(
+      { id: session.user.id },
+      { $set: { onboardingCompleted: true } }
+    );
+  }
+
+  // Normal flow: find workspace and redirect
   const col = await workspacesCol();
   const userEmail = session.user.email?.toLowerCase().trim();
 

@@ -7,12 +7,14 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
+  closestCorners,
   type DragStartEvent,
   type DragEndEvent,
   type DragOverEvent,
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useSortable } from "@dnd-kit/sortable";
+import { useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, MoreHorizontal, Calendar, User, CheckSquare } from "lucide-react";
@@ -44,22 +46,20 @@ interface KanbanBoardProps {
 
 import { getPriority } from "@/lib/priority";
 
-function TaskCard({
+function SortableTaskCard({
   task,
-  isDragging = false,
   onClick,
 }: {
   task: Task;
-  isDragging?: boolean;
   onClick?: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } =
-    useSortable({ id: task._id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: task._id, data: { type: "task", task } });
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isSortableDragging ? 0.3 : 1,
+    opacity: isDragging ? 0.3 : 1,
   };
 
   const prio = getPriority(task.priority);
@@ -136,9 +136,36 @@ function TaskCard({
             className="w-5 h-5 rounded-full text-white text-[9px] font-bold flex items-center justify-center shadow-xs"
             style={{ backgroundColor: "var(--accent-green)" }}
           >
-            JB
+            {task.assigneeName ? task.assigneeName.slice(0, 2).toUpperCase() : "??"}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function OverlayTaskCard({ task }: { task: Task }) {
+  const prio = getPriority(task.priority);
+
+  return (
+    <div
+      className="rounded-xl p-3.5 select-none shadow-2xl scale-105 rotate-2"
+      style={{
+        backgroundColor: "var(--bg-card)",
+        border: "1px solid var(--accent-green)",
+        width: 280,
+      }}
+    >
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <p className="text-xs font-semibold leading-snug line-clamp-2" style={{ color: "var(--text-primary)" }}>
+          {task.title}
+        </p>
+        <span
+          className="text-[11px] px-1.5 py-0.5 rounded border flex items-center gap-1 shrink-0 font-medium"
+          style={{ backgroundColor: `${prio.color}15`, borderColor: `${prio.color}40`, color: prio.color }}
+        >
+          <span>{prio.icon}</span>
+        </span>
       </div>
     </div>
   );
@@ -149,14 +176,22 @@ function KanbanColumn({
   tasks,
   onAddTask,
   onTaskClick,
+  isOver,
 }: {
   status: Status;
   tasks: Task[];
   onAddTask: (title: string, statusId: string) => void;
   onTaskClick?: (task: Task) => void;
+  isOver?: boolean;
 }) {
   const [isAdding, setIsAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
+
+  // Make the column itself a droppable area
+  const { setNodeRef } = useDroppable({
+    id: `column-${status.id}`,
+    data: { type: "column", statusId: status.id },
+  });
 
   function handleAddKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Enter" && newTitle.trim()) {
@@ -172,10 +207,14 @@ function KanbanColumn({
 
   return (
     <div
-      className="rounded-2xl p-3 flex flex-col min-w-[300px] max-w-[300px] h-full shadow-xs transition-colors"
+      ref={setNodeRef}
+      className={`rounded-2xl p-3 flex flex-col min-w-[300px] max-w-[300px] h-full shadow-xs transition-all duration-200 ${
+        isOver ? "ring-2 ring-offset-2" : ""
+      }`}
       style={{
         backgroundColor: "var(--bg-surface)",
-        border: "1px solid var(--border-color)",
+        border: `1px solid ${isOver ? status.color : "var(--border-color)"}`,
+        ...(isOver ? { ringColor: status.color, boxShadow: `0 0 0 2px ${status.color}40` } : {}),
       }}
     >
       {/* Column Header */}
@@ -217,7 +256,7 @@ function KanbanColumn({
 
       {/* Tasks List */}
       <SortableContext items={tasks.map((t) => t._id)} strategy={verticalListSortingStrategy}>
-        <div className="flex-1 space-y-2.5 overflow-y-auto pr-0.5">
+        <div className="flex-1 space-y-2.5 overflow-y-auto pr-0.5 min-h-[60px]">
           <AnimatePresence>
             {tasks.map((task) => (
               <motion.div
@@ -227,7 +266,7 @@ function KanbanColumn({
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={{ duration: 0.15 }}
               >
-                <TaskCard task={task} onClick={() => onTaskClick?.(task)} />
+                <SortableTaskCard task={task} onClick={() => onTaskClick?.(task)} />
               </motion.div>
             ))}
           </AnimatePresence>
@@ -248,11 +287,29 @@ function KanbanColumn({
                   onBlur={() => { setIsAdding(false); setNewTitle(""); }}
                   placeholder="Task name... (press Enter)"
                   rows={2}
-                  className="w-full text-xs rounded-xl border border-[#10b981] bg-[#1a1d2b] p-3 text-white resize-none outline-none"
+                  className="w-full text-xs rounded-xl p-3 resize-none outline-none"
+                  style={{
+                    backgroundColor: "var(--bg-card)",
+                    border: "1px solid var(--accent-green)",
+                    color: "var(--text-primary)",
+                  }}
                 />
               </motion.div>
             )}
           </AnimatePresence>
+
+          {/* Empty column drop target hint */}
+          {tasks.length === 0 && !isAdding && (
+            <div
+              className="rounded-xl border-2 border-dashed p-6 text-center text-xs"
+              style={{
+                borderColor: isOver ? status.color : "var(--border-color)",
+                color: "var(--text-muted)",
+              }}
+            >
+              Drop tasks here
+            </div>
+          )}
         </div>
       </SortableContext>
 
@@ -260,7 +317,8 @@ function KanbanColumn({
       {!isAdding && (
         <button
           onClick={() => setIsAdding(true)}
-          className="flex items-center gap-1.5 w-full mt-2 px-2.5 py-2 text-xs text-[#94a3b8] hover:text-white hover:bg-[#202434] rounded-xl transition-colors"
+          className="flex items-center gap-1.5 w-full mt-2 px-2.5 py-2 text-xs rounded-xl transition-colors cursor-pointer"
+          style={{ color: "var(--text-muted)" }}
         >
           <Plus size={13} />
           Add task
@@ -279,6 +337,7 @@ export function KanbanBoard({
   onTaskClick,
 }: KanbanBoardProps) {
   const [activeTask, setActiveTask] = useState<Task | null>(null);
+  const [overColumnId, setOverColumnId] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -289,6 +348,29 @@ export function KanbanBoard({
   const getTasksByStatus = (statusId: string) =>
     tasks.filter((t) => (t.status || "todo") === statusId);
 
+  // Helper: resolve a droppable/sortable ID to a status ID
+  function resolveStatusId(id: string | number): string | null {
+    const idStr = String(id);
+
+    // If it's a column droppable ID like "column-todo"
+    if (idStr.startsWith("column-")) {
+      return idStr.replace("column-", "");
+    }
+
+    // If it's a status ID directly
+    if (statuses.some((s) => s.id === idStr)) {
+      return idStr;
+    }
+
+    // If it's a task ID, find which status that task belongs to
+    const task = tasks.find((t) => t._id === idStr);
+    if (task) {
+      return task.status || "todo";
+    }
+
+    return null;
+  }
+
   function handleDragStart(event: DragStartEvent) {
     const task = tasks.find((t) => t._id === event.active.id);
     setActiveTask(task || null);
@@ -296,24 +378,40 @@ export function KanbanBoard({
 
   function handleDragOver(event: DragOverEvent) {
     const { over } = event;
-    if (!over) return;
+    if (!over) {
+      setOverColumnId(null);
+      return;
+    }
+    const statusId = resolveStatusId(over.id);
+    setOverColumnId(statusId);
   }
 
   async function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     setActiveTask(null);
-    if (!over) return;
+    setOverColumnId(null);
 
-    const overId = over.id as string;
-    const targetStatus = statuses.find((s) => s.id === overId)?.id;
-    if (targetStatus && active.id) {
-      await onTaskUpdate(active.id as string, { status: targetStatus });
-    }
+    if (!over || !active.id) return;
+
+    const activeTaskId = String(active.id);
+    const targetStatusId = resolveStatusId(over.id);
+
+    if (!targetStatusId) return;
+
+    // Find current task to check if status actually changed
+    const currentTask = tasks.find((t) => t._id === activeTaskId);
+    if (!currentTask) return;
+
+    const currentStatus = currentTask.status || "todo";
+    if (currentStatus === targetStatusId) return; // No change
+
+    await onTaskUpdate(activeTaskId, { status: targetStatusId });
   }
 
   return (
     <DndContext
       sensors={sensors}
+      collisionDetection={closestCorners}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
@@ -326,12 +424,13 @@ export function KanbanBoard({
             tasks={getTasksByStatus(status.id)}
             onAddTask={onTaskCreate}
             onTaskClick={onTaskClick}
+            isOver={overColumnId === status.id}
           />
         ))}
       </div>
 
-      <DragOverlay>
-        {activeTask ? <TaskCard task={activeTask} isDragging /> : null}
+      <DragOverlay dropAnimation={{ duration: 200, easing: "ease" }}>
+        {activeTask ? <OverlayTaskCard task={activeTask} /> : null}
       </DragOverlay>
     </DndContext>
   );

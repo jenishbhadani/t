@@ -11,12 +11,19 @@ import { Layers, ArrowRight, Mail, CheckCircle2, AlertCircle } from "lucide-reac
 function LoginForm() {
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get("redirect") || searchParams.get("callbackUrl") || "/";
+  const urlError = searchParams.get("error");
   const isInvite = redirectParam.includes("/invite/");
 
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSent, setIsSent] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    urlError === "INVALID_TOKEN"
+      ? "The magic sign-in link is invalid or has expired. Please enter your email to request a new link."
+      : urlError
+      ? `Authentication error: ${urlError}`
+      : ""
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -113,7 +120,7 @@ function LoginForm() {
                     placeholder="you@example.com"
                     required
                     autoComplete="email"
-                    className="input-brand"
+                    className="input-brand w-full px-4 py-3.5 rounded-xl border border-gray-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/15 bg-white text-gray-900 placeholder-gray-400 text-sm font-medium outline-none transition-all shadow-sm"
                   />
                 </div>
 
@@ -134,7 +141,7 @@ function LoginForm() {
                   id="send-magic-link-btn"
                   type="submit"
                   disabled={isLoading || !email}
-                  className="btn-brand w-full flex items-center justify-center gap-2 py-3.5 text-sm"
+                  className="btn-brand w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-sm transition-all shadow-sm shadow-emerald-600/20 active:scale-[0.99]"
                 >
                   {isLoading ? (
                     <>

@@ -67,9 +67,18 @@ export default function BoardPage() {
   );
 
   return (
-    <div className="h-full flex flex-col bg-[#0b0c10] text-[#e2e8f0] p-4 sm:p-6 overflow-hidden">
+    <div
+      className="h-full flex flex-col p-4 sm:p-6 overflow-hidden transition-colors duration-200"
+      style={{
+        backgroundColor: "var(--bg-app)",
+        color: "var(--text-primary)",
+      }}
+    >
       {/* Top View Switcher Tabs (Matching Image 4) */}
-      <div className="flex items-center justify-between border-b border-[#232736] pb-3 mb-4">
+      <div
+        className="flex items-center justify-between pb-3 mb-4"
+        style={{ borderBottom: "1px solid var(--border-color)" }}
+      >
         <div className="flex items-center gap-2">
           <Link href={`/projects/${projectId}/board`} className="view-tab active">
             <LayoutGrid size={15} />
@@ -87,32 +96,38 @@ export default function BoardPage() {
       </div>
 
       {/* Action Bar (Matching Image 4) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 bg-[#141620] border border-[#242838] p-3 rounded-xl">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 mb-6 p-3 rounded-xl border transition-colors"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-color)",
+        }}
+      >
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-2.5 text-[#64748b]" />
+            <Search size={14} className="absolute left-3 top-2.5" style={{ color: "var(--text-muted)" }} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search tasks..."
-              className="clickup-input pl-9 w-48 text-xs bg-[#1a1d2b] border-[#2c3246]"
+              className="clickup-input pl-9 w-48 text-xs"
             />
           </div>
 
-          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
-            Status <ChevronDown size={13} className="text-[#64748b]" />
+          <button className="btn-clickup-outline text-xs py-1.5 px-3">
+            Status <ChevronDown size={13} style={{ color: "var(--text-muted)" }} />
           </button>
-          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
-            Priority <ChevronDown size={13} className="text-[#64748b]" />
+          <button className="btn-clickup-outline text-xs py-1.5 px-3">
+            Priority <ChevronDown size={13} style={{ color: "var(--text-muted)" }} />
           </button>
-          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246]">
-            Assignee <ChevronDown size={13} className="text-[#64748b]" />
+          <button className="btn-clickup-outline text-xs py-1.5 px-3">
+            Assignee <ChevronDown size={13} style={{ color: "var(--text-muted)" }} />
           </button>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button className="btn-clickup-outline text-xs py-1.5 px-3 border-[#2c3246] text-[#94a3b8]">
+          <button className="btn-clickup-outline text-xs py-1.5 px-3" style={{ color: "var(--text-muted)" }}>
             Sort: None
           </button>
           <button

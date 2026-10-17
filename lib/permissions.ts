@@ -113,13 +113,13 @@ export async function requireSpaceMembershipAndPermission(
       };
     }
 
-    // Public space → default View access for Members
+    // Public space → default Edit access for Members
     if (workspaceRole === "member") {
-      const allowed = hasPermission("view", requiredLevel);
+      const allowed = hasPermission("edit", requiredLevel);
       return {
         allowed,
         workspaceRole,
-        spacePermission: "view",
+        spacePermission: "edit",
         ...(!allowed && {
           errorResponse: NextResponse.json(
             { error: "Insufficient permissions" },

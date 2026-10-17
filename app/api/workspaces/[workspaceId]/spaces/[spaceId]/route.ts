@@ -34,13 +34,14 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!perm.allowed) return perm.errorResponse!;
 
   const body = await req.json();
-  const { name, icon, color, isPrivate } = body;
+  const { name, icon, color, isPrivate, isStarred } = body;
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
-  if (name) updates.name = name.trim();
+  if (name !== undefined) updates.name = name.trim();
   if (icon !== undefined) updates.icon = icon;
   if (color !== undefined) updates.color = color;
   if (isPrivate !== undefined) updates.isPrivate = isPrivate;
+  if (isStarred !== undefined) updates.isStarred = isStarred;
 
   const col = await spacesCol();
   await col.updateOne({ _id: spaceId }, { $set: updates });
@@ -48,7 +49,7 @@ export async function PATCH(req: Request, { params }: Params) {
   return NextResponse.json({ success: true });
 }
 
-export async function DELETE(_req: Request, { params }: Params) {
+export async function DELETE(req: Request, { params }: Params) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -58,14 +59,15 @@ export async function DELETE(_req: Request, { params }: Params) {
   );
   if (!perm.allowed) return perm.errorResponse!;
 
-  // Only Owner/Admin can delete spaces
-  if (perm.workspaceRole !== "owner" && perm.workspaceRole !== "admin") {
-    return NextResponse.json({ error: "Only Owner or Admin can delete spaces" }, { status: 403 });
-  }
+  const { searchParams } = new URL(req.url);
+  const permanent = searchParams.get("permanent") === "true";
 
   const col = await spacesCol();
-  // Soft archive instead of hard delete to preserve tasks
-  await col.updateOne({ _id: spaceId }, { $set: { isArchived: true, updatedAt: new Date() } });
+  if (permanent) {
+    await col.deleteOne({ _id: spaceId, workspaceId });
+  } else {
+    await col.updateOne({ _id: spaceId }, { $set: { isArchived: true, updatedAt: new Date() } });
+  }
 
   return NextResponse.json({ success: true });
 }

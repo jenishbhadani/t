@@ -29,6 +29,7 @@ import { signOut, useSession } from "@/lib/auth-client";
 import useSWR from "swr";
 import { WorkspaceSwitcher } from "@/components/workspace/WorkspaceSwitcher";
 import { CustomizeModal } from "@/components/theme/CustomizeModal";
+import { SpaceOptionsMenu } from "@/components/workspace/SpaceOptionsMenu";
 import { createSpaceAction } from "@/actions/space";
 import { createWorkspaceAction } from "@/actions/workspace";
 
@@ -39,6 +40,7 @@ interface Space {
   name: string;
   color?: string;
   isPrivate?: boolean;
+  isStarred?: boolean;
 }
 
 interface Workspace {
@@ -229,19 +231,29 @@ export function AppSidebar() {
 
               return (
                 <div key={space._id} className="space-y-0.5">
-                  <Link
-                    href={`${spaceUrl}/board`}
-                    className={`clickup-sidebar-item ${spaceActive ? "active" : ""}`}
-                  >
-                    <div
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: space.color || "var(--accent-green)" }}
+                  <div className="flex items-center justify-between group/space rounded-lg pr-1 hover:bg-[#1c202e]/60 transition-colors">
+                    <Link
+                      href={`${spaceUrl}/board`}
+                      className={`clickup-sidebar-item flex-1 min-w-0 ${spaceActive ? "active" : ""}`}
+                    >
+                      <div
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: space.color || "var(--accent-green)" }}
+                      />
+                      <span className="truncate text-xs font-semibold">{space.name}</span>
+                      {space.isStarred && (
+                        <Star size={11} className="shrink-0 fill-amber-400 text-amber-400 ml-1" />
+                      )}
+                      {space.isPrivate && (
+                        <Lock size={10} className="shrink-0 ml-1" style={{ color: "var(--text-muted)" }} />
+                      )}
+                    </Link>
+                    <SpaceOptionsMenu
+                      workspaceId={workspaceId}
+                      space={space}
+                      onUpdate={() => mutateSpaces()}
                     />
-                    <span className="truncate text-xs font-semibold">{space.name}</span>
-                    {space.isPrivate && (
-                      <Lock size={10} className="shrink-0 ml-auto" style={{ color: "var(--text-muted)" }} />
-                    )}
-                  </Link>
+                  </div>
 
                   {/* Sub-links (Board, List, Calendar, Sprints) */}
                   {spaceActive && (
@@ -377,8 +389,12 @@ export function AppSidebar() {
 
       {/* New Space Modal */}
       {newSpaceOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => setNewSpaceOpen(false)}
+        >
           <div
+            onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4"
             style={{
               backgroundColor: "var(--bg-card)",

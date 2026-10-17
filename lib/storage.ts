@@ -55,8 +55,15 @@ async function s3Upload(
   key: string,
   mimeType: string
 ): Promise<UploadResult> {
-  // @ts-ignore - Optional dependency for production S3/R2
-  const { S3Client, PutObjectCommand } = await import("@aws-sdk/client-s3");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let s3Module: any;
+  try {
+    const moduleName = "@aws-sdk/client-s3";
+    s3Module = await import(/* webpackIgnore: true */ moduleName);
+  } catch {
+    throw new Error("S3 driver requires @aws-sdk/client-s3 package to be installed.");
+  }
+  const { S3Client, PutObjectCommand } = s3Module;
   const client = new S3Client({
     region: process.env.S3_REGION ?? "auto",
     endpoint: process.env.S3_ENDPOINT, // Cloudflare R2 endpoint
@@ -83,8 +90,15 @@ async function s3Upload(
 }
 
 async function s3Delete(key: string): Promise<void> {
-  // @ts-ignore - Optional dependency for production S3/R2
-  const { S3Client, DeleteObjectCommand } = await import("@aws-sdk/client-s3");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let s3Module: any;
+  try {
+    const moduleName = "@aws-sdk/client-s3";
+    s3Module = await import(/* webpackIgnore: true */ moduleName);
+  } catch {
+    return;
+  }
+  const { S3Client, DeleteObjectCommand } = s3Module;
   const client = new S3Client({
     region: process.env.S3_REGION ?? "auto",
     endpoint: process.env.S3_ENDPOINT,

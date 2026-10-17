@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Layers, ArrowRight } from "lucide-react";
@@ -22,22 +22,45 @@ export default function CreateProjectPage() {
   const [name, setName] = useState("");
   const [selectedColor, setSelectedColor] = useState(PROJECT_COLORS[0]);
   const [isLoading, setIsLoading] = useState(false);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+
+  // Fetch user's workspace
+  useEffect(() => {
+    fetch("/api/workspaces")
+      .then((r) => r.json())
+      .then((data) => {
+        const workspaces = data.workspaces || data;
+        if (Array.isArray(workspaces) && workspaces.length > 0) {
+          setWorkspaceId(workspaces[0]._id);
+        }
+      })
+      .catch(console.error);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || isLoading) return;
+    if (!name.trim() || isLoading || !workspaceId) return;
 
     setIsLoading(true);
     try {
-      const res = await fetch("/api/projects", {
+      // Create a Space in the user's workspace
+      const res = await fetch(`/api/workspaces/${workspaceId}/spaces`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), color: selectedColor }),
+        body: JSON.stringify({
+          name: name.trim(),
+          color: selectedColor,
+          icon: "Folder",
+        }),
       });
 
       if (res.ok) {
-        const project = await res.json();
-        router.push(`/projects/${project._id}/list`);
+        const space = await res.json();
+
+        // Mark onboarding complete
+        await fetch("/api/me/onboarding-complete", { method: "POST" });
+
+        router.push(`/${workspaceId}/${space._id || space.spaceId}/board`);
       }
     } catch (err) {
       console.error(err);
@@ -122,7 +145,7 @@ export default function CreateProjectPage() {
         <button
           id="create-project-btn"
           type="submit"
-          disabled={!name.trim() || isLoading}
+          disabled={!name.trim() || isLoading || !workspaceId}
           className="w-full py-3.5 rounded-xl bg-[#83a192] hover:bg-[#739283] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all mt-6 shadow-sm"
         >
           {isLoading ? (

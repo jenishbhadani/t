@@ -9,40 +9,19 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const col = await workspacesCol();
-  // Find all workspaces where user is a member (any status)
-  let workspaces = await col
-    .find({ "members.userId": session.user.id })
-    .toArray();
+  const userEmail = session.user.email?.toLowerCase().trim();
 
-  // Auto-provision a default workspace if the user has none, so they are never blocked
-  if (workspaces.length === 0) {
-    const now = new Date();
-    const workspaceId = randomUUID();
-    const defaultWs = {
-      _id: workspaceId,
-      name: session.user.name ? `${session.user.name.split(" ")[0]}'s Workspace` : "My Workspace",
-      slug: `workspace-${Date.now()}`,
-      logoEmoji: "🚀",
-      status: "active" as const,
-      taskSeq: 0,
-      members: [
-        {
-          userId: session.user.id,
-          email: session.user.email,
-          name: session.user.name,
-          role: "owner" as const,
-          status: "active" as const,
-          joinedAt: now,
-        },
+  // Find all workspaces where user is a member (by userId or email)
+  const workspaces = await col
+    .find({
+      $or: [
+        { "members.userId": session.user.id },
+        ...(userEmail
+          ? [{ "members.userId": userEmail }, { "members.email": userEmail }]
+          : []),
       ],
-      inviteLinks: [],
-      createdBy: session.user.id,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await col.insertOne(defaultWs as Parameters<typeof col.insertOne>[0]);
-    workspaces = [defaultWs as any];
-  }
+    })
+    .toArray();
 
   return NextResponse.json({ workspaces });
 }

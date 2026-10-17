@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import useSWR from "swr";
 import { ListView } from "@/components/tasks/ListView";
 import { TaskDetailModal, type TaskItem } from "@/components/tasks/TaskDetailModal";
-import { createTaskAction, updateTaskAction } from "@/actions/task";
+import { createTaskAction, updateTaskAction, bulkUpdateTasksAction, bulkDeleteTasksAction, bulkDuplicateTasksAction } from "@/actions/task";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -26,7 +26,7 @@ export default function SpaceListPage({
     fetcher
   );
 
-  const { data: members = [] } = useSWR<Array<{ id: string; name: string; email?: string }>>(
+  const { data: members = [] } = useSWR<Array<{ id?: string; userId?: string; name?: string; email?: string }>>(
     `/api/workspaces/${workspaceId}/members`,
     fetcher
   );
@@ -67,13 +67,17 @@ export default function SpaceListPage({
         onSelectTask={(task) => setSelectedTask(task)}
         onCreateTask={handleCreateTask}
         onToggleComplete={handleToggleComplete}
-        onBulkUpdate={async () => {
+        onUpdateTask={handleTaskUpdate}
+        onBulkUpdate={async (taskIds, updates) => {
+          await bulkUpdateTasksAction(taskIds, updates);
           mutate();
         }}
-        onBulkDelete={async () => {
+        onBulkDelete={async (taskIds) => {
+          await bulkDeleteTasksAction(taskIds);
           mutate();
         }}
-        onBulkDuplicate={async () => {
+        onBulkDuplicate={async (taskIds) => {
+          await bulkDuplicateTasksAction(workspaceId, spaceId, taskIds);
           mutate();
         }}
       />

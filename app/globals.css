@@ -35,13 +35,30 @@
   --radius-xl: 20px;
 }
 
-/* ── Light mode overrides ── */
+/* ── Dark mode explicit styles ── */
+html.dark {
+  --bg-app: #0b0c10;
+  --bg-sidebar: #111319;
+  --bg-header: #12141d;
+  --bg-surface: #171a23;
+  --bg-surface-hover: #212532;
+  --bg-card: #1c1f2b;
+  --bg-card-hover: #262a39;
+  --border-color: #272b3a;
+  --border-subtle: #1e2230;
+
+  --text-primary: #ffffff;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+}
+
+/* ── Light mode overrides (off-white workspace background with crisp white surfaces) ── */
 html.light {
   --bg-app: #f8fafc;
   --bg-sidebar: #ffffff;
   --bg-header: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-surface-hover: #f1f5f9;
+  --bg-surface: #f1f5f9;
+  --bg-surface-hover: #e2e8f0;
   --bg-card: #ffffff;
   --bg-card-hover: #f8fafc;
   --border-color: #e2e8f0;
@@ -92,7 +109,7 @@ html, body {
 }
 
 .clickup-input {
-  background-color: #12141c;
+  background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   border-radius: var(--radius-md);
@@ -203,7 +220,7 @@ html, body {
 }
 
 .clickup-table tr:hover td {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: var(--bg-surface-hover);
 }
 
 /* View Switcher Tab */

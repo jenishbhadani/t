@@ -30,7 +30,7 @@ export interface TaskSelectionActionBarProps {
   onDuplicate?: () => Promise<void> | void;
   onDelete?: () => Promise<void> | void;
   onCopy?: () => void;
-  members?: Array<{ id: string; name: string; email?: string }>;
+  members?: Array<{ id?: string; userId?: string; name?: string; email?: string }>;
 }
 
 const STATUSES = [
@@ -131,21 +131,25 @@ export function TaskSelectionActionBar({
                     Assign To
                   </div>
                   {members.length > 0 ? (
-                    members.map((m) => (
-                      <button
-                        key={m.id}
-                        onClick={async () => {
-                          if (onUpdateAssignee) await onUpdateAssignee(m.name);
-                          setActiveMenu(null);
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition-colors text-left"
-                      >
-                        <div className="w-5 h-5 rounded-full bg-purple-600/30 text-purple-300 font-bold flex items-center justify-center text-[10px]">
-                          {m.name.charAt(0).toUpperCase()}
-                        </div>
-                        <span className="truncate text-gray-200">{m.name}</span>
-                      </button>
-                    ))
+                    members.map((m, idx) => {
+                      const displayName = m.name || m.email || m.userId || m.id || "Member";
+                      const initial = displayName.charAt(0).toUpperCase();
+                      return (
+                        <button
+                          key={m.id || m.userId || m.email || idx}
+                          onClick={async () => {
+                            if (onUpdateAssignee) await onUpdateAssignee(displayName);
+                            setActiveMenu(null);
+                          }}
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition-colors text-left"
+                        >
+                          <div className="w-5 h-5 rounded-full bg-purple-600/30 text-purple-300 font-bold flex items-center justify-center text-[10px]">
+                            {initial}
+                          </div>
+                          <span className="truncate text-gray-200">{displayName}</span>
+                        </button>
+                      );
+                    })
                   ) : (
                     <div className="p-2 text-center text-gray-400 text-xs">
                       No team members found

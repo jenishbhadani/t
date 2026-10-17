@@ -108,3 +108,55 @@ export async function archiveSpaceAction(workspaceId: string, spaceId: string) {
   revalidatePath(`/${workspaceId}`);
   return { success: true };
 }
+
+export async function toggleStarSpaceAction(workspaceId: string, spaceId: string) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) throw new Error("Unauthorized");
+
+  const col = await spacesCol();
+  const space = await col.findOne({ _id: spaceId, workspaceId });
+  if (!space) throw new Error("Space not found");
+
+  const isStarred = !(space as any).isStarred;
+  await col.updateOne(
+    { _id: spaceId },
+    { $set: { isStarred, updatedAt: new Date() } }
+  );
+
+  revalidatePath(`/${workspaceId}`);
+  return { success: true, isStarred };
+}
+
+export async function renameSpaceAction(workspaceId: string, spaceId: string, name: string) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) throw new Error("Unauthorized");
+
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Space name is required");
+
+  const perm = await requireSpaceMembershipAndPermission(session.user.id, workspaceId, spaceId, "full_access");
+  if (!perm.allowed) throw new Error("Full access required to rename space");
+
+  const col = await spacesCol();
+  await col.updateOne(
+    { _id: spaceId },
+    { $set: { name: trimmed, updatedAt: new Date() } }
+  );
+
+  revalidatePath(`/${workspaceId}`);
+  return { success: true };
+}
+
+export async function deleteSpaceAction(workspaceId: string, spaceId: string) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) throw new Error("Unauthorized");
+
+  const perm = await requireSpaceMembershipAndPermission(session.user.id, workspaceId, spaceId, "full_access");
+  if (!perm.allowed) throw new Error("Full access required to delete space");
+
+  const col = await spacesCol();
+  await col.deleteOne({ _id: spaceId, workspaceId });
+
+  revalidatePath(`/${workspaceId}`);
+  return { success: true };
+}

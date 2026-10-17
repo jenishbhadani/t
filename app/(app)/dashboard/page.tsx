@@ -32,10 +32,13 @@ export default function DashboardPage() {
   const workspaces = Array.isArray(wsData) ? wsData : (wsData?.workspaces || []);
 
   useEffect(() => {
-    if (workspaces.length > 0) {
+    if (wsData && workspaces.length > 0) {
       router.replace(`/${workspaces[0]._id}`);
+    } else if (wsData && workspaces.length === 0) {
+      // No workspaces — redirect to root which handles onboarding
+      router.replace("/");
     }
-  }, [workspaces, router]);
+  }, [wsData, workspaces, router]);
 
   const { data: projects } = useSWR("/api/projects", fetcher);
   const { data: tasks } = useSWR("/api/tasks", fetcher);

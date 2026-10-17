@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import useSWR from "swr";
 import { CalendarView } from "@/components/tasks/CalendarView";
 import { TaskDetailModal, type TaskItem } from "@/components/tasks/TaskDetailModal";
-import { updateTaskAction } from "@/actions/task";
+import { createTaskAction, updateTaskAction } from "@/actions/task";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -26,6 +26,19 @@ export default function SpaceCalendarPage({
     fetcher
   );
 
+  const defaultListId = space?.lists?.[0]?._id || "default";
+
+  const handleTaskCreate = async (title: string, dueDate: string) => {
+    await createTaskAction({
+      workspaceId,
+      spaceId,
+      listId: defaultListId,
+      title,
+      dueDate,
+    });
+    mutate();
+  };
+
   const handleTaskUpdate = async (taskId: string, updates: Partial<TaskItem>) => {
     const patch: Record<string, unknown> = { ...updates };
     if (updates.status) patch.statusId = updates.status;
@@ -38,6 +51,7 @@ export default function SpaceCalendarPage({
       <CalendarView
         tasks={tasks}
         onSelectTask={(task) => setSelectedTask(task)}
+        onTaskCreate={handleTaskCreate}
       />
 
       {selectedTask && (

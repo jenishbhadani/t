@@ -39,6 +39,36 @@ export default function RootLayout({
                   }
                   document.documentElement.classList.remove('light', 'dark');
                   document.documentElement.classList.add(mode);
+                  document.documentElement.setAttribute('data-theme-mode', mode);
+
+                  if (mode === 'light') {
+                    document.documentElement.style.setProperty('--bg-app', '#f8fafc');
+                    document.documentElement.style.setProperty('--bg-sidebar', '#ffffff');
+                    document.documentElement.style.setProperty('--bg-header', '#ffffff');
+                    document.documentElement.style.setProperty('--bg-surface', '#f1f5f9');
+                    document.documentElement.style.setProperty('--bg-surface-hover', '#e2e8f0');
+                    document.documentElement.style.setProperty('--bg-card', '#ffffff');
+                    document.documentElement.style.setProperty('--bg-card-hover', '#f8fafc');
+                    document.documentElement.style.setProperty('--border-color', '#e2e8f0');
+                    document.documentElement.style.setProperty('--border-subtle', '#f1f5f9');
+                    document.documentElement.style.setProperty('--text-primary', '#0f172a');
+                    document.documentElement.style.setProperty('--text-secondary', '#475569');
+                    document.documentElement.style.setProperty('--text-muted', '#94a3b8');
+                  } else {
+                    document.documentElement.style.setProperty('--bg-app', '#0b0c10');
+                    document.documentElement.style.setProperty('--bg-sidebar', '#111319');
+                    document.documentElement.style.setProperty('--bg-header', '#12141d');
+                    document.documentElement.style.setProperty('--bg-surface', '#171a23');
+                    document.documentElement.style.setProperty('--bg-surface-hover', '#212532');
+                    document.documentElement.style.setProperty('--bg-card', '#1c1f2b');
+                    document.documentElement.style.setProperty('--bg-card-hover', '#262a39');
+                    document.documentElement.style.setProperty('--border-color', '#272b3a');
+                    document.documentElement.style.setProperty('--border-subtle', '#1e2230');
+                    document.documentElement.style.setProperty('--text-primary', '#ffffff');
+                    document.documentElement.style.setProperty('--text-secondary', '#94a3b8');
+                    document.documentElement.style.setProperty('--text-muted', '#64748b');
+                  }
+
                   var themeId = localStorage.getItem('teamorbit_theme') || 'mint';
                   var colors = {
                     black:  { s: '#475569', a: '#334155' },

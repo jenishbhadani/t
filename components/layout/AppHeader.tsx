@@ -80,8 +80,12 @@ export function AppHeader() {
 
       {/* Global Interactive Search Modal / Overlay */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/60 backdrop-blur-xs p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => setSearchOpen(false)}
+        >
           <div
+            onClick={(e) => e.stopPropagation()}
             className="w-full max-w-xl rounded-2xl p-4 shadow-2xl space-y-3"
             style={{
               backgroundColor: "var(--bg-card)",

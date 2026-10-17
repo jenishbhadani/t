@@ -375,8 +375,12 @@ export function SprintBoard({
 
       {/* New Sprint Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => setModalOpen(false)}
+        >
           <div
+            onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4"
             style={{
               backgroundColor: "var(--bg-card)",

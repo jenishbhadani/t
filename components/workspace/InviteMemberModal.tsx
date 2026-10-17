@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { X, Mail, Copy, Check, UserPlus, Link2 } from "lucide-react";
 import { inviteMemberAction } from "@/actions/workspace";
 
@@ -19,6 +19,16 @@ export function InviteMemberModal({
   const [copied, setCopied] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -46,8 +56,14 @@ export function InviteMemberModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-[#141624] border border-[#272e42] rounded-2xl p-5 shadow-2xl space-y-4 text-white">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-[#141624] border border-[#272e42] rounded-2xl p-5 shadow-2xl space-y-4 text-white"
+      >
         <div className="flex items-center justify-between border-b border-[#212739] pb-3">
           <div className="flex items-center gap-2">
             <UserPlus size={16} className="text-[#10b981]" />

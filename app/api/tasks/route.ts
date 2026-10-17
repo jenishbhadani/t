@@ -32,7 +32,114 @@ export async function GET(req: Request) {
     query.$or = [{ projectId }, { spaceId: projectId }];
   }
 
-  const tasks = await col.find(query).sort({ order: 1, createdAt: -1 }).toArray();
+  let tasks = await col.find(query).sort({ order: 1, createdAt: -1 }).toArray();
+
+  // If no tasks exist for this space/workspace, seed default example tasks assigned to the user
+  const effectiveSpaceId = spaceId || projectId;
+  if (tasks.length === 0 && workspaceId && effectiveSpaceId) {
+    const now = new Date();
+    const todayStr = now.toISOString().split("T")[0];
+    const tomorrowStr = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+    const inTwoDaysStr = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().split("T")[0];
+
+    const exampleTasks = [
+      {
+        _id: randomUUID(),
+        workspaceId,
+        spaceId: effectiveSpaceId,
+        listId: listId || "default",
+        seqNumber: 1,
+        title: "Welcome to TeamOrbit! 👋",
+        description: "This is an example task created for you. Click to open details, add subtasks, assign team members, and track progress.",
+        statusId: "todo",
+        status: "todo",
+        priority: "urgent",
+        reporterId: session.user.id,
+        assigneeIds: [session.user.id],
+        assigneeName: session.user.name || session.user.email,
+        watcherIds: [session.user.id],
+        tags: ["welcome", "onboarding"],
+        order: 0,
+        dueDateEnd: new Date(todayStr),
+        dueDate: todayStr,
+        checklists: [],
+        attachments: [],
+        dependencies: [],
+        customFieldValues: [],
+        subtasks: [
+          { id: "st-1", title: "Explore Kanban Board & Drag Tasks", completed: true },
+          { id: "st-2", title: "Check Calendar View to see task due dates", completed: false },
+          { id: "st-3", title: "Create a new custom task", completed: false },
+        ],
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+        projectId: effectiveSpaceId,
+      },
+      {
+        _id: randomUUID(),
+        workspaceId,
+        spaceId: effectiveSpaceId,
+        listId: listId || "default",
+        seqNumber: 2,
+        title: "Explore Board & Calendar Views 📅",
+        description: "Tasks with assigned due dates appear automatically in the Calendar view!",
+        statusId: "in_progress",
+        status: "in_progress",
+        priority: "normal",
+        reporterId: session.user.id,
+        assigneeIds: [session.user.id],
+        assigneeName: session.user.name || session.user.email,
+        watcherIds: [session.user.id],
+        tags: ["feature"],
+        order: 1,
+        dueDateEnd: new Date(tomorrowStr),
+        dueDate: tomorrowStr,
+        checklists: [],
+        attachments: [],
+        dependencies: [],
+        customFieldValues: [],
+        subtasks: [],
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+        projectId: effectiveSpaceId,
+      },
+      {
+        _id: randomUUID(),
+        workspaceId,
+        spaceId: effectiveSpaceId,
+        listId: listId || "default",
+        seqNumber: 3,
+        title: "Try creating your first task ✨",
+        description: "Use the '+ Add task' button on Board, List, or Calendar view to add your own tasks.",
+        statusId: "done",
+        status: "done",
+        priority: "low",
+        reporterId: session.user.id,
+        assigneeIds: [session.user.id],
+        assigneeName: session.user.name || session.user.email,
+        watcherIds: [session.user.id],
+        tags: ["demo"],
+        order: 2,
+        dueDateEnd: new Date(inTwoDaysStr),
+        dueDate: inTwoDaysStr,
+        checklists: [],
+        attachments: [],
+        dependencies: [],
+        customFieldValues: [],
+        subtasks: [],
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+        projectId: effectiveSpaceId,
+      },
+    ];
+
+    await col.insertMany(exampleTasks as any);
+    tasks = exampleTasks as any;
+  }
+
   return NextResponse.json(tasks);
 }
 
