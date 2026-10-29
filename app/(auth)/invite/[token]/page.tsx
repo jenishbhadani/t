@@ -4,8 +4,8 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { Building2, CheckCircle2, UserPlus, AlertCircle, ArrowRight, Mail, Sparkles } from "lucide-react";
-import { useSession, authClient } from "@/lib/auth-client";
+import { AlertCircle, ArrowRight, Mail } from "lucide-react";
+import { useSession } from "@/lib/auth-client";
 
 export default function InviteAcceptancePage({
   params,
@@ -14,7 +14,7 @@ export default function InviteAcceptancePage({
 }) {
   const { token } = use(params);
   const router = useRouter();
-  const { data: session, isPending: sessionLoading } = useSession();
+  const { data: session } = useSession();
 
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState(false);
@@ -27,11 +27,8 @@ export default function InviteAcceptancePage({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Direct First Sign-In state
+  // Email state for shareable invite links where invitedEmail is not preset
   const [email, setEmail] = useState("");
-  const [magicLinkSending, setMagicLinkSending] = useState(false);
-  const [magicLinkSent, setMagicLinkSent] = useState(false);
-  const [authError, setAuthError] = useState("");
 
   useEffect(() => {
     async function fetchInvite() {
@@ -55,51 +52,36 @@ export default function InviteAcceptancePage({
     fetchInvite();
   }, [token]);
 
-  // Auto-accept if session is already active
-  useEffect(() => {
-    if (session && inviteData && !accepting) {
-      handleAccept();
-    }
-  }, [session, inviteData]);
+  const handleAccept = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (accepting) return;
 
-  const handleAccept = async () => {
-    if (!session) return;
+    const emailToUse = session?.user?.email || inviteData?.invitedEmail || email.trim();
+    if (!session && !emailToUse) {
+      setError("Please enter your email to accept the invitation");
+      return;
+    }
 
     setAccepting(true);
+    setError(null);
+
     try {
-      const res = await fetch(`/api/invite/${token}`, { method: "POST" });
+      const res = await fetch(`/api/invite/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailToUse }),
+      });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to accept invite");
-      router.push(`/${data.workspaceId}`);
+      if (!res.ok) throw new Error(data.error || "Failed to accept invitation");
+
+      if (data.redirectUrl) {
+        window.location.href = data.redirectUrl;
+      } else {
+        router.push(`/${data.workspaceId}`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error accepting invitation");
       setAccepting(false);
-    }
-  };
-
-  const handleDirectSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || magicLinkSending) return;
-
-    setMagicLinkSending(true);
-    setAuthError("");
-
-    try {
-      const callbackURL = `${window.location.origin}/invite/${token}`;
-      const { error: signInError } = await authClient.signIn.magicLink({
-        email: email.trim(),
-        callbackURL,
-      });
-
-      if (signInError) {
-        setAuthError(signInError.message || "Failed to send magic link");
-      } else {
-        setMagicLinkSent(true);
-      }
-    } catch {
-      setAuthError("Failed to send magic link. Please check your connection.");
-    } finally {
-      setMagicLinkSending(false);
     }
   };
 
@@ -155,7 +137,7 @@ export default function InviteAcceptancePage({
               </p>
             </div>
 
-            {/* Authenticated user accepting */}
+            {/* If user is already authenticated */}
             {session ? (
               <div className="space-y-4">
                 <div className="p-3.5 rounded-xl bg-[#1a1e2d] border border-[#262e42] flex items-center justify-center gap-2 text-xs text-[#94a3b8]">
@@ -164,9 +146,10 @@ export default function InviteAcceptancePage({
                 </div>
 
                 <button
-                  onClick={handleAccept}
+                  type="button"
+                  onClick={() => handleAccept()}
                   disabled={accepting}
-                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#10b981] hover:bg-[#059669] text-white font-bold text-sm rounded-xl shadow-lg transition-all disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#10b981] hover:bg-[#059669] text-white font-bold text-sm rounded-xl shadow-lg transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {accepting ? (
                     <>
@@ -181,27 +164,36 @@ export default function InviteAcceptancePage({
                   )}
                 </button>
               </div>
-            ) : magicLinkSent ? (
-              /* Sent magic link state */
-              <div className="p-5 bg-[#10b981]/10 border border-[#10b981]/30 rounded-2xl space-y-3 text-center">
-                <div className="w-12 h-12 rounded-full bg-[#10b981]/20 flex items-center justify-center mx-auto text-[#10b981]">
-                  <CheckCircle2 size={24} />
+            ) : inviteData?.invitedEmail ? (
+              /* Invited by email: 1-click accept & direct login */
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-xl bg-[#1a1e2d] border border-[#262e42] flex items-center justify-center gap-2 text-xs text-[#94a3b8]">
+                  <span>Accepting for</span>
+                  <strong className="text-white">{inviteData.invitedEmail}</strong>
                 </div>
-                <h3 className="text-sm font-bold text-white">Magic Link Sent!</h3>
-                <p className="text-xs text-[#94a3b8] leading-relaxed">
-                  We sent a link to <strong className="text-white">{email}</strong>. Click it in your email to accept and directly enter <strong className="text-white">{inviteData?.workspaceName}</strong>.
-                </p>
+
                 <button
                   type="button"
-                  onClick={() => setMagicLinkSent(false)}
-                  className="text-xs text-[#10b981] hover:underline pt-2 block mx-auto"
+                  onClick={() => handleAccept()}
+                  disabled={accepting}
+                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#10b981] hover:bg-[#059669] text-white font-bold text-sm rounded-xl shadow-lg transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  Use a different email
+                  {accepting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Entering Workspace...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Accept Invitation & Open Workspace</span>
+                      <ArrowRight size={16} />
+                    </>
+                  )}
                 </button>
               </div>
             ) : (
-              /* Direct First Sign-In Form (No onboarding!) */
-              <form onSubmit={handleDirectSignIn} className="space-y-4 text-left">
+              /* Shareable invite link: prompt for email and 1-click enter */
+              <form onSubmit={handleAccept} className="space-y-4 text-left">
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94a3b8]">
                     Your Email Address
@@ -219,39 +211,29 @@ export default function InviteAcceptancePage({
                   </div>
                 </div>
 
-                {authError && (
-                  <div className="p-2.5 rounded-xl bg-[#ef4444]/15 border border-[#ef4444]/30 text-xs text-[#ef4444]">
-                    {authError}
-                  </div>
-                )}
-
                 <button
                   type="submit"
-                  disabled={magicLinkSending || !email.trim()}
-                  className="w-full flex items-center justify-center gap-2 py-3 bg-[#10b981] hover:bg-[#059669] text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all disabled:opacity-50"
+                  disabled={accepting || !email.trim()}
+                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#10b981] hover:bg-[#059669] text-white font-bold text-sm rounded-xl shadow-lg transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  {magicLinkSending ? (
+                  {accepting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Sending Sign-In Link...</span>
+                      <span>Opening Workspace...</span>
                     </>
                   ) : (
                     <>
-                      <span>Accept Invitation & Sign In</span>
-                      <ArrowRight size={14} />
+                      <span>Accept Invitation & Open Workspace</span>
+                      <ArrowRight size={16} />
                     </>
                   )}
                 </button>
-
-                <p className="text-[11px] text-[#64748b] text-center pt-1">
-                  You will be added to <strong>{inviteData?.workspaceName}</strong> immediately after signing in.
-                </p>
               </form>
             )}
 
             <button
               onClick={() => router.push("/")}
-              className="w-full py-2 text-xs text-[#64748b] hover:text-[#94a3b8] transition-colors"
+              className="w-full py-2 text-xs text-[#64748b] hover:text-[#94a3b8] transition-colors cursor-pointer"
             >
               Return to Home
             </button>

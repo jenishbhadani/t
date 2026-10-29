@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { workspacesCol } from "@/lib/db/collections";
+import { workspacesCol, getDb } from "@/lib/db/collections";
 import { headers } from "next/headers";
 import { createNotification } from "@/lib/notifications/create-notification";
+import { randomBytes } from "crypto";
 
 export async function GET(
   _req: Request,
@@ -47,14 +48,9 @@ export async function GET(
 }
 
 export async function POST(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ token: string }> }
 ) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    return NextResponse.json({ error: "Please log in to accept this invitation" }, { status: 401 });
-  }
-
   const { token } = await params;
   const col = await workspacesCol();
 
@@ -70,27 +66,109 @@ export async function POST(
     return NextResponse.json({ error: "Invalid or expired invitation token" }, { status: 404 });
   }
 
-  const userId = session.user.id;
-  const userEmail = session.user.email?.toLowerCase().trim();
+  const invitedMember = (workspace.members as any[])?.find((m) => m.inviteToken === token);
+  if (invitedMember?.inviteExpiresAt && new Date(invitedMember.inviteExpiresAt) < new Date()) {
+    return NextResponse.json({ error: "Invitation has expired" }, { status: 410 });
+  }
+
+  const activeInviteLink = (workspace.inviteLinks as any[])?.find(
+    (l) => l.code === token && l.isActive
+  );
+  const assignedRole = invitedMember?.role ?? activeInviteLink?.role ?? "member";
+
+  // Check if caller already has an active session
+  const session = await auth.api.getSession({ headers: await headers() });
+
+  let userId: string;
+  let userEmail: string;
+  let userName: string;
+  let needsDirectLoginRedirect = false;
+  let loginVerificationToken = "";
+
+  if (session?.user) {
+    userId = session.user.id;
+    userEmail = session.user.email?.toLowerCase().trim() || "";
+    userName = session.user.name || userEmail.split("@")[0];
+  } else {
+    // Unauthenticated user: direct accept without magic link verification email
+    const body = await req.json().catch(() => ({}));
+    const rawEmail =
+      invitedMember?.email ||
+      (invitedMember?.userId && invitedMember.userId.includes("@") ? invitedMember.userId : undefined) ||
+      body.email;
+
+    if (!rawEmail || typeof rawEmail !== "string") {
+      return NextResponse.json(
+        { error: "Email address is required to accept this invitation" },
+        { status: 400 }
+      );
+    }
+
+    userEmail = rawEmail.toLowerCase().trim();
+    userName = body.name || userEmail.split("@")[0];
+
+    const db = await getDb();
+    const existingUser = await db.collection("user").findOne({ email: userEmail });
+
+    if (existingUser) {
+      userId = (existingUser._id || existingUser.id).toString();
+      await db.collection("user").updateOne(
+        { _id: existingUser._id },
+        {
+          $set: {
+            emailVerified: true,
+            onboardingCompleted: true,
+            currentWorkspaceId: String(workspace._id),
+            updatedAt: new Date(),
+          },
+        }
+      );
+    } else {
+      const insertResult = await db.collection("user").insertOne({
+        name: userName,
+        email: userEmail,
+        emailVerified: true,
+        onboardingCompleted: true,
+        currentWorkspaceId: String(workspace._id),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      userId = insertResult.insertedId.toString();
+    }
+
+    // Generate a single-use verification token to directly establish the session in the user's browser
+    loginVerificationToken = randomBytes(24).toString("hex");
+    await db.collection("verification").insertOne({
+      identifier: loginVerificationToken,
+      value: JSON.stringify({
+        email: userEmail,
+        name: userName,
+      }),
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    needsDirectLoginRedirect = true;
+  }
+
+  // Check if already an active member
   const existingMember = (workspace.members as any[])?.find(
     (m) => m.userId === userId || (userEmail && (m.email === userEmail || m.userId === userEmail))
   );
 
   if (existingMember && existingMember.status === "active" && existingMember.userId === userId) {
+    const redirectUrl = needsDirectLoginRedirect
+      ? `/api/auth/magic-link/verify?token=${loginVerificationToken}&callbackURL=${encodeURIComponent(`/${workspace._id}`)}`
+      : `/${workspace._id}`;
+
     return NextResponse.json({
       success: true,
       message: "Already a member of this workspace",
       workspaceId: workspace._id,
+      redirectUrl,
     });
   }
-
-  const invitedMember = (workspace.members as any[])?.find(
-    (m) => m.inviteToken === token || (userEmail && (m.email === userEmail || m.userId === userEmail))
-  );
-  const activeInviteLink = (workspace.inviteLinks as any[])?.find(
-    (l) => l.code === token && l.isActive
-  );
-  const assignedRole = invitedMember?.role ?? activeInviteLink?.role ?? "member";
 
   if (invitedMember) {
     // Activate existing invited member slot
@@ -145,13 +223,18 @@ export async function POST(
       triggerType: "invite_accepted",
       entityType: "workspace",
       entityId: workspace._id,
-      title: `${session.user.name || session.user.email} joined ${workspace.name}`,
+      title: `${userName || userEmail} joined ${workspace.name}`,
     });
   }
+
+  const redirectUrl = needsDirectLoginRedirect
+    ? `/api/auth/magic-link/verify?token=${loginVerificationToken}&callbackURL=${encodeURIComponent(`/${workspace._id}`)}`
+    : `/${workspace._id}`;
 
   return NextResponse.json({
     success: true,
     workspaceId: workspace._id,
     workspaceName: workspace.name,
+    redirectUrl,
   });
 }
