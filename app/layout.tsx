@@ -10,10 +10,30 @@ export const metadata: Metadata = {
   description:
     "Plan sprints, track tasks, and keep every project moving — all in one workspace. Everything your team needs to ship.",
   keywords: ["project management", "task tracking", "team collaboration", "kanban", "sprints"],
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
   openGraph: {
     title: "TeamOrbit — Project Management, Simplified",
     description: "Everything your team needs to ship.",
     type: "website",
+    images: [
+      {
+        url: "/logo-green.png",
+        width: 1290,
+        height: 994,
+        alt: "TeamOrbit Logo",
+      },
+    ],
   },
 };
 

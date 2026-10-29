@@ -2,14 +2,23 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { workspacesCol, getDb } from "@/lib/db/collections";
 import { headers } from "next/headers";
+import { LandingPage } from "@/components/landing/LandingPage";
 
-export default async function HomePage() {
+interface HomePageProps {
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+export default async function HomePage(props: HomePageProps) {
+  const searchParams = props.searchParams ? await props.searchParams : undefined;
+  const forceLanding = searchParams?.landing === "true" || searchParams?.view === "landing";
+
   const session = await auth.api.getSession({
     headers: await headers(),
   });
 
-  if (!session) {
-    redirect("/login");
+  // Show Team Orbit landing page if user is not authenticated or explicitly requesting landing view
+  if (!session || forceLanding) {
+    return <LandingPage session={session} />;
   }
 
   // Check if user has completed onboarding

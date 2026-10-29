@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { Building2, CheckCircle2, UserPlus, AlertCircle, ArrowRight, Mail, Sparkles } from "lucide-react";
 import { useSession, authClient } from "@/lib/auth-client";
 
@@ -107,13 +108,15 @@ export default function InviteAcceptancePage({
       <div className="w-full max-w-md bg-[#131622] border border-[#242b3e] rounded-3xl p-8 shadow-2xl text-center space-y-6">
         {/* TeamOrbit Logo */}
         <div className="flex justify-center">
-          <Image
-            src="/logo-green.png"
-            alt="TeamOrbit"
-            width={48}
-            height={48}
-            className="h-10 w-auto object-contain"
-          />
+          <Link href="/" className="inline-flex items-center hover:opacity-85 transition-opacity">
+            <Image
+              src="/logo-green.png"
+              alt="TeamOrbit"
+              width={48}
+              height={48}
+              className="h-10 w-auto object-contain"
+            />
+          </Link>
         </div>
 
         {loading ? (

@@ -8,18 +8,25 @@ import { sendMagicLinkEmail } from "@/lib/mailer";
 const client = await clientPromise;
 const db = client.db();
 
+const baseURL =
+  process.env.BETTER_AUTH_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+  baseURL,
   secret: process.env.BETTER_AUTH_SECRET!,
 
   // Pass the Database instance to the adapter (omit client option to support standalone MongoDB without replica sets)
   database: mongodbAdapter(db),
-  // Trusted origins for CSRF protection (add localhost ports)
+  // Trusted origins for CSRF protection (add localhost ports and production URLs)
   trustedOrigins: [
     "http://localhost:3000",
     "http://localhost:3001",
     "http://127.0.0.1:3000",
-    "http://127.0.0.1:3001"
+    "http://127.0.0.1:3001",
+    ...(process.env.NEXT_PUBLIC_APP_URL ? [process.env.NEXT_PUBLIC_APP_URL] : []),
+    ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
+    ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
   ],
   // Disable CSRF check in development for easier testing
   advanced: { disableCSRFCheck: process.env.NODE_ENV === "development" },
@@ -34,7 +41,15 @@ export const auth = betterAuth({
   ],
 
   emailAndPassword: {
-    enabled: false,
+    enabled: true,
+  },
+
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID || "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+      enabled: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+    },
   },
 
   user: {
